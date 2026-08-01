@@ -1,0 +1,18 @@
+=== OPS Confirmation Log ===
+
+Starting OPS validation...
+
+Checking directories...
+‚ú
+‚ú
+‚ú
+‚ú
+
+Validating promotion-values.yaml...
+‚ùå safety-checks.ps1 missing rollout or health logic
+
+Validating promote-version.ps1...
+‚ùå CI workflow missing required jobs
+
+=== OPS Confirmation Complete ===
+Log written to: C:\Users\ricki\housing-ecosystem\ops\ops\ops-confirm.log
