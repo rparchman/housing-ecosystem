@@ -1,0 +1,73 @@
+global:
+  imagePullSecrets:
+    - name: ghcr_pull_secret
+
+  env:
+    - name: REGION
+      value: us-east-1
+    - name: ENVIRONMENT
+      value: production
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  labels:
+    region: us-east-1
+    environment: production
+
+  annotations:
+    owner: rparchman
+    managed-by: housing-ecosystem
+
+  tolerations:
+    - key: "workload"
+      operator: "Equal"
+      value: "housing"
+      effect: "NoSchedule"
+
+  nodeSelector:
+    workload: housing
+
+config:
+  LOG_LEVEL: "info"
+
+secrets:
+  SLACK_WEBHOOK: ""
+  EMAIL_SENDER: ""
+  EMAIL_PASSWORD: ""
+  EMAIL_RECIPIENT: ""
+
+scheduler:
+  image: ghcr.io/rparchman/gis-scheduler:3bbe324d9d03d4e6c151add2542153c37184bba2
+  replicas: 1
+  imagePullSecrets:
+    - name: ghcr_pull_secret
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+api:
+  image: ghcr.io/rparchman/housing-api:3bbe324d9d03d4e6c151add2542153c37184bba2
+  replicas: 2
+  imagePullSecrets:
+    - name: ghcr_pull_secret
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+ingress:
+  enabled: false
+

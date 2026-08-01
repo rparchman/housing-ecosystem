@@ -11,6 +11,11 @@ api:
     limits:
       cpu: "750m"
       memory: "768Mi"
+api:
+  hpa:
+    minReplicas: 1
+    maxReplicas: 3
+    cpuTarget: 50
 
 scheduler:
   image: your-registry/gis-scheduler:staging

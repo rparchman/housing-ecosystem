@@ -1,27 +1,21 @@
-# Default (dev) values
+﻿# Default dev values
 global:
   appName: housing-ecosystem
   imagePullSecrets:
-    - name: ghcr-secret
-
-api:
-  image: ghcr.io/rparchman/housing-api:3bbe324d9d03d4e6c151add2542153c37184bba2
-  replicas: 1
-  imagePullSecrets:
-    - name: ghcr-secret
-  resources:
-    requests:
-      cpu: "250m"
-      memory: "256Mi"
-    limits:
-      cpu: "500m"
-      memory: "512Mi"
+    - name: ghcr_pull_secret
+  env:
+    - name: REGION
+      value: us-east-1
+    - name: ENVIRONMENT
+      value: production
+config:
+  LOG_LEVEL: "info"
 
 scheduler:
   image: ghcr.io/rparchman/gis-scheduler:3bbe324d9d03d4e6c151add2542153c37184bba2
   replicas: 1
   imagePullSecrets:
-    - name: ghcr-secret
+    - name: ghcr_pull_secret
   resources:
     requests:
       cpu: "100m"
@@ -30,15 +24,24 @@ scheduler:
       cpu: "250m"
       memory: "256Mi"
 
-ingress:
-  enabled: true
-  host: dev.housing.yourdomain.com
-
-config:
-  LOG_LEVEL: "info"
+api:
+  image: ghcr.io/rparchman/housing-api:3bbe324d9d03d4e6c151add2542153c37184bba2
+  replicas: 1
+  imagePullSecrets:
+    - name: ghcr_pull_secret
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
 
 secrets:
   SLACK_WEBHOOK: ""
   EMAIL_SENDER: ""
   EMAIL_PASSWORD: ""
   EMAIL_RECIPIENT: ""
+
+ingress:
+  enabled: false

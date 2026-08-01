@@ -1,33 +1,51 @@
-apiVersion: apps/v1
+﻿apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "housing-ecosystem.schedulerName" . }}
+  name: {{ .Release.Name }}-scheduler
   labels:
-    app: {{ include "housing-ecosystem.schedulerName" . }}
+    app: {{ .Release.Name }}-scheduler
 spec:
-  replicas: {{ .Values.scheduler.replicas }}
+  replicas: {{ .Values.scheduler.replicas | default 1 }}
   selector:
     matchLabels:
-      app: {{ include "housing-ecosystem.schedulerName" . }}
+      app: {{ .Release.Name }}-scheduler
   template:
     metadata:
       labels:
-        app: {{ include "housing-ecosystem.schedulerName" . }}
+        app: {{ .Release.Name }}-scheduler
     spec:
       imagePullSecrets:
-        - name: {{ (index .Values.scheduler.imagePullSecrets 0).name }}
+        - name: ghcr_pull_secret
+
       containers:
         - name: scheduler
-          image: {{ .Values.scheduler.image }}
+          image: {{ .Values.scheduler.image | quote }}
+
+          env:
+            - name: REGION
+              value: {{ .Values.global.region | default "us-east-1" | quote }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" | quote }}
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
           envFrom:
             - configMapRef:
-                name: {{ include "housing-ecosystem.schedulerName" . }}-config
+                name: {{ .Release.Name }}-scheduler-config
             - secretRef:
-                name: {{ include "housing-ecosystem.schedulerName" . }}-secrets
+                name: {{ .Release.Name }}-scheduler-secrets
+
           resources:
-            requests:
-              cpu: {{ .Values.scheduler.resources.requests.cpu }}
-              memory: {{ .Values.scheduler.resources.requests.memory }}
-            limits:
-              cpu: {{ .Values.scheduler.resources.limits.cpu }}
-              memory: {{ .Values.scheduler.resources.limits.memory }}
+{{ toYaml .Values.scheduler.resources | indent 12 }}

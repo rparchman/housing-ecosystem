@@ -1,0 +1,38 @@
+name: Deploy US East 1
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Get AKS Credentials
+        uses: azure/aks-set-context@v3
+        with:
+          resource-group: ${{ secrets.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ secrets.AKS_CLUSTER_NAME }}
+
+      - name: Helm Lint
+        run: helm lint housing-ecosystem/helm/housing-ecosystem
+
+      - name: Helm Upgrade
+        run: |
+          helm upgrade housing-ecosystem-us-east-1 \
+            housing-ecosystem/helm/housing-ecosystem \
+            -n housing-us-east-1 \
+            -f housing-ecosystem/helm/housing-ecosystem/values-us-east-1.yaml

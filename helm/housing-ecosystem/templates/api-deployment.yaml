@@ -1,35 +1,54 @@
-apiVersion: apps/v1
+﻿apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "housing-ecosystem.apiName" . }}
+  name: {{ .Release.Name }}-api
   labels:
-    app: {{ include "housing-ecosystem.apiName" . }}
+    app: {{ .Release.Name }}-api
 spec:
-  replicas: {{ .Values.api.replicas }}
+  replicas: {{ .Values.api.replicas | default 1 }}
   selector:
     matchLabels:
-      app: {{ include "housing-ecosystem.apiName" . }}
+      app: {{ .Release.Name }}-api
   template:
     metadata:
       labels:
-        app: {{ include "housing-ecosystem.apiName" . }}
+        app: {{ .Release.Name }}-api
     spec:
       imagePullSecrets:
-        - name: {{ (index .Values.api.imagePullSecrets 0).name }}
+        - name: ghcr_pull_secret
+
       containers:
         - name: api
-          image: {{ .Values.api.image }}
+          image: {{ .Values.api.image | quote }}
+
+          env:
+            - name: REGION
+              value: {{ .Values.global.region | default "us-east-1" | quote }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" | quote }}
+
           ports:
             - containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
           envFrom:
             - configMapRef:
-                name: {{ include "housing-ecosystem.apiName" . }}-config
+                name: {{ .Release.Name }}-api-config
             - secretRef:
-                name: {{ include "housing-ecosystem.apiName" . }}-secrets
+                name: {{ .Release.Name }}-api-secrets
+
           resources:
-            requests:
-              cpu: {{ .Values.api.resources.requests.cpu }}
-              memory: {{ .Values.api.resources.requests.memory }}
-            limits:
-              cpu: {{ .Values.api.resources.limits.cpu }}
-              memory: {{ .Values.api.resources.limits.memory }}
+{{ toYaml .Values.api.resources | indent 12 }}

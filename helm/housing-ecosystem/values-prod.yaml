@@ -1,5 +1,7 @@
 global:
   appName: housing-ecosystem
+  region: us-east-1
+  environment: production
 
 api:
   image: your-registry/housing-api:prod
@@ -11,6 +13,10 @@ api:
     limits:
       cpu: "1"
       memory: "1Gi"
+  hpa:
+    minReplicas: 3
+    maxReplicas: 12
+    cpuTarget: 70
 
 scheduler:
   image: your-registry/gis-scheduler:prod
@@ -29,9 +35,3 @@ ingress:
 
 config:
   LOG_LEVEL: "warn"
-
-secrets:
-  SLACK_WEBHOOK: ""
-  EMAIL_SENDER: ""
-  EMAIL_PASSWORD: ""
-  EMAIL_RECIPIENT: ""
