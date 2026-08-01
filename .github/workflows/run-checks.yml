@@ -1,0 +1,35 @@
+name: Run Local CI Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - '**'
+
+jobs:
+  run-checks:
+    name: Run ops/run-checks.ps1
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure PowerShell execution policy
+        run: Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        shell: pwsh
+
+      - name: Show repo info
+        run: |
+          Write-Host "Repository: ${{ github.repository }}"
+          Write-Host "Ref: ${{ github.ref }}"
+        shell: pwsh
+
+      - name: Run ops/run-checks.ps1
+        run: |
+          if (Test-Path .\ops\run-checks.ps1) {
+            pwsh -NoProfile -ExecutionPolicy Bypass -File .\ops\run-checks.ps1
+          } else {
+            Write-Error "ops/run-checks.ps1 not found"
+          }
+        shell: pwsh
