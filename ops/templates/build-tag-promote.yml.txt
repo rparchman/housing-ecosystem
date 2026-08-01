@@ -1,0 +1,4 @@
+﻿# build-tag-promote.yml
+jobs:
+  build:
+    runs-on: ubuntu-latest

@@ -1,0 +1,3 @@
+﻿promotion:
+  enabled: true
+  channel: stable
