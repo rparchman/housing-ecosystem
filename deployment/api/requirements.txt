@@ -8,12 +8,20 @@ psycopg2-binary
 pandas
 numpy
 python-jose[cryptography]
-passlib[bcrypt]
-# passlib 1.7.4 (its latest release) breaks under bcrypt>=4.1 — bcrypt 4.1
-# removed the internal `__about__` module passlib reads to detect the
-# backend version, so hash_password()/verify_password() raise an unhandled
-# AttributeError on every call. Pinning bcrypt below that line is the
-# standard workaround until passlib ships a fix.
-bcrypt<4.1
+# passlib REMOVED - api/auth.py calls bcrypt directly.
+#
+# passlib 1.7.4 (2020, its last release) cannot initialise its bcrypt
+# backend against bcrypt >= 4: on load it probes for an ancient wraparound
+# bug by hashing a deliberately over-long secret, and modern bcrypt raises
+# ValueError on >72 bytes instead of truncating. The backend never finishes
+# loading, so every verify() raises and login returns 500 for every user.
+# That is not hypothetical - it is what this repo shipped until 2026-08-07.
+#
+# The `bcrypt<4.1` pin that used to sit here was a real workaround, but it
+# holds a security-relevant library at a 2023 version to satisfy a package
+# nobody maintains, so it gets less safe every year. Removing passlib
+# removes the reason for the pin. Stored hash format ($2b$) is unchanged,
+# so no password resets were required.
+bcrypt>=4.0
 email-validator
 python-multipart

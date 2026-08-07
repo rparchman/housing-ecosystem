@@ -19,6 +19,29 @@ jobs:
         run: Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
         shell: pwsh
 
+      # run-checks.ps1 runs `python -m pytest`, which needs the test
+      # dependencies present. Without this the pytest step failed with
+      # "No module named pytest" - reported as a test failure when nothing
+      # had actually been tested, which is worse than either passing or
+      # failing honestly.
+      #
+      # The script deliberately does NOT skip when pytest is missing:
+      # silently passing 191 uncollected tests is the dangerous direction.
+      # Installing here is the fix; the script staying strict is correct.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          if (Test-Path requirements-dev.txt) { pip install -r requirements-dev.txt }
+          pip install pytest
+        shell: pwsh
+
       - name: Show repo info
         run: |
           Write-Host "Repository: ${{ github.repository }}"

@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import {
   fetchPendingOffers,
   approveOffer,
+  fetchCountySettings,
+  scoreOffer,
+  CountySettings,
   closeDisposition,
   fetchUsers,
   updateUserRole,
@@ -37,6 +40,74 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(load, []);
+
+  // County policy, keyed by lowercase county name. Loaded for exactly the
+  // counties present in the queue rather than all 58 - a director sees one
+  // or two, and fetching the rest would be 56 pointless requests.
+  const [settings, setSettings] = useState<Record<string, CountySettings>>({});
+
+  useEffect(() => {
+    const counties = Array.from(
+      new Set(offers.map((o) => o.county).filter(Boolean)),
+    ).filter((c) => !(c.toLowerCase() in settings));
+    if (counties.length === 0) return;
+
+    Promise.all(
+      counties.map((c) =>
+        fetchCountySettings(c)
+          .then((s) => [c.toLowerCase(), s] as const)
+          // A settings read failing must not disable the queue. Falling
+          // back to "no gate" is the safe direction: the API enforces the
+          // rule regardless, so the worst case is the old behaviour of a
+          // 409 on approve, not an approval that should not have happened.
+          .catch(() => null),
+      ),
+    ).then((pairs) => {
+      const next = Object.fromEntries(pairs.filter(Boolean) as (readonly [string, CountySettings])[]);
+      if (Object.keys(next).length) setSettings((prev) => ({ ...prev, ...next }));
+    });
+  }, [offers, settings]);
+
+  /**
+   * Why this offer cannot be approved yet, or null if it can.
+   *
+   * The API already refuses an unscored approval with a 409. Duplicating the
+   * check here is not redundancy for its own sake: a disabled button with a
+   * reason is policy being explained, whereas an error appearing after a
+   * click is indistinguishable from a bug. The server stays the enforcement
+   * point - this is only ever an explanation of it.
+   */
+  const approvalBlockedReason = (offer: PendingOffer): string | null => {
+    const policy = settings[(offer.county || '').toLowerCase()];
+    if (!policy?.require_score_before_approval) return null;
+    if (offer.score != null) return null;
+    return `${offer.county} County requires a recorded score before approval.`;
+  };
+
+  const handleScore = async (offer: PendingOffer) => {
+    const raw = window.prompt(`Score this offer 0-100 for ${offer.address || offer.parcel_id}:`);
+    if (raw === null) return;
+    const score = Number(raw);
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      setActionError('Score must be a number between 0 and 100.');
+      return;
+    }
+    const notes = window.prompt('Reason for this score (recorded on the offer):') || '';
+    if (!notes.trim()) {
+      setActionError('A written reason is required - it is what the audit trail records.');
+      return;
+    }
+    setActionError(null);
+    setBusyOfferId(offer.id);
+    try {
+      await scoreOffer(offer.parcel_id, offer.id, score, notes.trim());
+      load();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusyOfferId(null);
+    }
+  };
 
   const handleApprove = async (offer: PendingOffer) => {
     setActionError(null);
@@ -106,14 +177,35 @@ export const AdminDashboard: React.FC = () => {
                   <div className="text-ink-muted">{o.applicant_email}</div>
                 </td>
                 <td className="p-2">{o.offer_amount != null ? `$${o.offer_amount.toLocaleString()}` : '—'}</td>
-                <td className="p-2">{o.status}</td>
+                <td className="p-2">
+                  {o.status}
+                  {o.score != null && (
+                    <div className="text-xs text-ink-muted">score {o.score}</div>
+                  )}
+                  {approvalBlockedReason(o) && (
+                    // Stated in the row, not only as a tooltip: a tooltip is
+                    // invisible on touch and to a screen reader.
+                    <div className="text-xs text-warning mt-0.5">{approvalBlockedReason(o)}</div>
+                  )}
+                </td>
                 <td className="p-2">{o.deadline_at ? new Date(o.deadline_at).toLocaleDateString() : '—'}</td>
                 {canDecide && (
                   <td className="p-2 flex gap-2">
                     {o.status !== 'approved' ? (
-                      <Button disabled={busyOfferId === o.id} onClick={() => handleApprove(o)}>
-                        Approve
-                      </Button>
+                      <>
+                        {o.score == null && (
+                          <Button disabled={busyOfferId === o.id} onClick={() => handleScore(o)}>
+                            Score
+                          </Button>
+                        )}
+                        <Button
+                          disabled={busyOfferId === o.id || approvalBlockedReason(o) != null}
+                          onClick={() => handleApprove(o)}
+                          title={approvalBlockedReason(o) ?? undefined}
+                        >
+                          Approve
+                        </Button>
+                      </>
                     ) : (
                       <Button disabled={busyOfferId === o.id} onClick={() => handleClose(o)}>
                         Close sale

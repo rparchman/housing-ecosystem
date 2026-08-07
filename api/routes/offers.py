@@ -89,9 +89,14 @@ def list_pending_offers(
     with get_cursor() as cur:
         cur.execute(
             f"""
-            SELECT o.id, o.parcel_id, p.address, o.disposition_id, o.program, o.status,
-                   o.applicant_name, o.applicant_email, o.offer_amount, o.deadline_at,
-                   o.submitted_at AS created_at
+            -- county and score are returned so the UI can apply county
+            -- policy BEFORE offering an action. Without them the client
+            -- cannot know that this county requires a recorded score, so
+            -- the only way to discover it is to press Approve and receive a
+            -- 409 - which reads as a bug rather than as policy working.
+            SELECT o.id, o.parcel_id, p.address, p.county, o.disposition_id, o.program,
+                   o.status, o.score, o.applicant_name, o.applicant_email,
+                   o.offer_amount, o.deadline_at, o.submitted_at AS created_at
             FROM offers o
             JOIN parcels p ON p.id = o.parcel_id
             WHERE {' AND '.join(where)}

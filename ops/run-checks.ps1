@@ -59,6 +59,16 @@ $results['dotnet-build-test'] = Run-Step "dotnet build and test (if present)" {
 $results['npm-test'] = Run-Step "npm install and test (if package.json)" {
     if (-not (Test-Path package.json)) { Write-Host "package.json not found - skipping"; return $true }
     if (-not (Cmd-Exists npm)) { Write-Host "npm not found - skipping"; return $true }
+    # `npm ci` REQUIRES a lockfile and fails outright without one. The root
+    # package.json is a vestigial React Native manifest (scripts: android,
+    # ios, start) with no lockfile and no matching source tree - the real
+    # frontend is apps/web, checked separately by 'web-checks' below.
+    # Skipping here rather than running `npm install` on purpose: installing
+    # the React Native toolchain in CI costs minutes and verifies nothing.
+    if (-not (Test-Path package-lock.json)) {
+        Write-Host "No package-lock.json at repo root - skipping (apps/web is checked by 'web-checks')"
+        return $true
+    }
     npm ci
     if ($LASTEXITCODE -ne 0) { return $false }
     try {
@@ -83,8 +93,16 @@ $results['pytest'] = Run-Step "pytest (if Python tests present)" {
 }
 
 $results['eslint'] = Run-Step "ESLint (if configured)" {
-    $eslintConfigured = (Test-Path .eslintrc*) -or ((Test-Path package.json) -and (Get-Content package.json -Raw | Select-String '"eslint"'))
-    if (-not $eslintConfigured) { Write-Host "ESLint not configured - skipping"; return $true }
+    # Flat config only. ESLint 9 dropped .eslintrc.* support, so detecting
+    # on `.eslintrc*` meant this step announced "configured", then invoked
+    # an ESLint that could not read that config and failed 100% of the time.
+    # The root .eslintrc.json also extended @react-native, a package this
+    # repo does not install.
+    $flatConfig = (Test-Path eslint.config.js) -or (Test-Path eslint.config.mjs) -or (Test-Path eslint.config.cjs)
+    if (-not $flatConfig) {
+        Write-Host "No root eslint.config.* - skipping (apps/web has its own, run by 'web-checks')"
+        return $true
+    }
     if (-not (Cmd-Exists npx)) { Write-Host "npx not found - skipping"; return $true }
     npx eslint . --max-warnings=0
     return ($LASTEXITCODE -eq 0)
@@ -131,8 +149,25 @@ $results['shellcheck'] = Run-Step "shellcheck (if shell scripts present)" {
 $results['yamllint'] = Run-Step "yamllint (if YAML present)" {
     if (-not (Cmd-Exists yamllint)) { Write-Host "yamllint not found - skipping"; return $true }
     if (-not (Get-ChildItem -Recurse -Include *.yml,*.yaml -ErrorAction SilentlyContinue)) { Write-Host "No YAML files - skipping"; return $true }
-    yamllint .
-    return ($LASTEXITCODE -eq 0)
+    # yamllint is a Python program and prints file paths to stdout. On a
+    # Windows runner stdout defaults to cp1252, so a path or a BOM outside
+    # that codepage raises UnicodeEncodeError mid-run - which is exactly
+    # what happened here, and the crash was still reported as PASS because
+    # only $LASTEXITCODE was consulted and it had not been updated.
+    $prevEncoding = $env:PYTHONIOENCODING
+    $env:PYTHONIOENCODING = 'utf-8'
+    $global:LASTEXITCODE = 0
+    try {
+        yamllint --format standard .
+        $code = $LASTEXITCODE
+    } finally {
+        $env:PYTHONIOENCODING = $prevEncoding
+    }
+    if ($null -eq $code) {
+        Write-Host "yamllint did not report an exit code - treating as failure rather than assuming success"
+        return $false
+    }
+    return ($code -eq 0)
 }
 
 $results['helm-lint'] = Run-Step "helm lint (if Chart.yaml present)" {
@@ -160,12 +195,25 @@ $results['terraform'] = Run-Step "terraform fmt and validate (if terraform files
 
 $results['docker-build'] = Run-Step "docker build (if Dockerfile present)" {
     if (-not (Cmd-Exists docker)) { Write-Host "docker not found - skipping"; return $true }
+    # The CLI being installed does not mean a daemon is reachable. GitHub's
+    # windows-latest runner ships the docker CLI with no Linux daemon, so
+    # every build failed with "cannot find the file specified" - an
+    # environment fact, not a broken Dockerfile. Probe before building.
+    docker info 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Docker daemon not reachable - skipping image builds (CI builds them on ubuntu-latest)"
+        return $true
+    }
     $dockerfiles = Get-ChildItem -Recurse -Filter Dockerfile -ErrorAction SilentlyContinue
     if (-not $dockerfiles) { Write-Host "No Dockerfile found - skipping"; return $true }
     $allOk = $true
     foreach ($df in $dockerfiles) {
-        $context = Split-Path $df.FullName -Parent
-        docker build -f $df.FullName -t local-checks:latest $context
+        # Build context is the REPO ROOT, not the Dockerfile's directory.
+        # deployment/api/Dockerfile copies api/ and requirements.txt from
+        # the root; with the directory as context those paths do not exist,
+        # so this would have failed even with a working daemon. This matches
+        # `context: .` in .github/workflows/cicd-housing-ecosystem.yml.
+        docker build -f $df.FullName -t local-checks:latest .
         if ($LASTEXITCODE -ne 0) { $allOk = $false }
     }
     return $allOk

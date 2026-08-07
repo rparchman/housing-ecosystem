@@ -380,8 +380,43 @@ export async function submitOffer(parcelId: string, body: OfferRequest): Promise
 
 export interface PendingOffer extends Offer {
   address: string;
+  county: string;
+  /** null until a reviewer records one. Drives the approval gate below. */
+  score: number | null;
   deadline_at: string | null;
   created_at: string;
+}
+
+/**
+ * Effective county policy. Always populated - the API returns defaults with
+ * `configured: false` rather than 404 for a county nobody has set up, so
+ * callers never need a null check around a policy decision.
+ */
+export interface CountySettings {
+  county: string;
+  configured: boolean;
+  offer_deadline_days: number;
+  require_score_before_approval: boolean;
+  enabled_programs: string[];
+  contact_name: string | null;
+  contact_email: string | null;
+  portal_notice: string | null;
+}
+
+export async function fetchCountySettings(county: string): Promise<CountySettings> {
+  return apiJson<CountySettings>(`/settings/${encodeURIComponent(county)}`);
+}
+
+export async function scoreOffer(
+  parcelId: string,
+  offerId: number,
+  score: number,
+  notes: string,
+): Promise<Offer> {
+  return apiJson<Offer>(`/parcels/${encodeURIComponent(parcelId)}/score`, {
+    method: 'POST',
+    ...jsonBody({ offer_id: offerId, score, notes }),
+  });
 }
 
 export async function fetchPendingOffers(county?: string): Promise<{ count: number; results: PendingOffer[] }> {

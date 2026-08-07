@@ -1,0 +1,47 @@
+# Line endings.
+#
+# Without this, every `git add` on Windows prints a "LF will be replaced by
+# CRLF" warning for every text file in the repo - roughly 200 lines of noise
+# that trains people to scroll past git output, which is exactly where real
+# warnings appear.
+#
+# `text=auto` normalises to LF in the repository while checking out whatever
+# the platform prefers. That keeps diffs clean for anyone on Linux/macOS or
+# in CI, which matters because the Dockerfiles and Helm charts here are built
+# on Linux.
+* text=auto
+
+# Files that MUST stay LF regardless of platform. A CRLF shebang line makes
+# a shell script fail with a confusing "bad interpreter: /bin/sh^M", and
+# Docker copies these verbatim into Linux images.
+*.sh        text eol=lf
+*.bash      text eol=lf
+Dockerfile  text eol=lf
+*.Dockerfile text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.tpl       text eol=lf
+
+# Windows-only, keep CRLF so PowerShell ISE and Notepad behave.
+*.ps1       text eol=crlf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+
+# Binary - never touch, never diff.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.woff      binary
+*.woff2     binary
+*.pdf       binary
+*.zip       binary
+*.7z        binary
+*.shp       binary
+*.dbf       binary
+*.shx       binary
+
+# Generated - collapse in diffs and mark as not-authored on GitHub so a
+# lockfile change doesn't dominate a pull request's diff view.
+package-lock.json  linguist-generated=true -diff
