@@ -25,6 +25,30 @@ module.exports = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        // Inter was named in the brand guidelines and referenced throughout
+        // the design docs, but no @font-face, no link and no fontFamily
+        // setting existed - so the app has been rendering in whatever the
+        // OS default sans is (Segoe UI on Windows, Helvetica on macOS).
+        // The typography system was aspirational until this line.
+        //
+        // Loaded via @fontsource-variable/inter (npm, self-hosted) rather
+        // than the Google Fonts CDN: a government-facing app should not
+        // make a third-party request on every page load, and some county
+        // networks block those domains outright.
+        sans: [
+          'Inter Variable',
+          'Inter',
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica Neue',
+          'Arial',
+          'sans-serif',
+        ],
+      },
       colors: {
         // Primary brand palette (docs/modern-ui-specification.md section
         // 2.1). brand-500 is the exact requested hex (#4DA3FF); 600/50
@@ -62,6 +86,27 @@ module.exports = {
 
         accent: {
           gold: '#FFC107',
+        },
+
+        // --- semantic status ----------------------------------------
+        // Previously ad-hoc: text-red-600 appeared 15 times, plus one
+        // text-amber-700 and one text-green-800. Tailwind's fixed reds are
+        // tuned for light backgrounds - #DC2626 on the dark canvas
+        // (#0B1220) lands near 3.6:1, under the 4.5:1 WCAG AA floor for
+        // body text. Error messages are the worst possible place to fail
+        // contrast, so these are variable-backed and lighten in dark mode.
+        danger: {
+          DEFAULT: 'rgb(var(--c-danger) / <alpha-value>)',
+          bg: 'rgb(var(--c-danger-bg) / <alpha-value>)',
+          border: 'rgb(var(--c-danger-border) / <alpha-value>)',
+        },
+        warning: {
+          DEFAULT: 'rgb(var(--c-warning) / <alpha-value>)',
+          bg: 'rgb(var(--c-warning-bg) / <alpha-value>)',
+        },
+        success: {
+          DEFAULT: 'rgb(var(--c-success) / <alpha-value>)',
+          bg: 'rgb(var(--c-success-bg) / <alpha-value>)',
         },
 
         // Parcel-type categorical colors - kept distinct from the brand

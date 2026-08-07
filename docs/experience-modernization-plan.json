@@ -43,11 +43,11 @@
       },
       {
         "component": "Empty states",
-        "file": "pages/Parcels.tsx",
-        "issue": "Zero results renders an empty table with no message. Verified by scan: no empty-state copy anywhere in src.",
-        "improvement": "Explicit empty state naming the active filters with a one-click clear. This is the single most likely thing a director hits when they filter to their own county.",
-        "effort": "S",
-        "priority": "high"
+        "file": "pages/Parcels.tsx:457",
+        "issue": "CORRECTION: an earlier draft claimed there was no empty state. Wrong - Parcels.tsx already renders 'No parcels match these filters' with a conditional Clear filters action. That claim came from a grep for the string 'No results' rather than from reading the file. Third grep-based over-claim in this audit; all three are now corrected in place rather than deleted.",
+        "improvement": "Already correct in substance. Restyled to use border-line / rounded-xl / bg-card so it matches the card surfaces instead of an untokened default border. Remaining gap: other list surfaces (AdminDashboard, CountyDashboard, Search) have no equivalent.",
+        "status": "done",
+        "effort": "S"
       },
       {
         "component": "Buttons",

@@ -69,7 +69,7 @@ export const CountyDashboard: React.FC = () => {
 
   if (!hasAccess) {
     return (
-      <div className="p-4 text-red-600">
+      <div className="p-4 text-danger">
         Your account doesn't have County Dashboard rights. Ask an admin to grant you access to
         one or more counties from the Users &amp; Roles section.
       </div>
@@ -81,7 +81,7 @@ export const CountyDashboard: React.FC = () => {
       <h1 className="text-2xl font-bold mb-1">County Dashboard</h1>
       <p className="text-ink-muted mb-4">{selectedCounty || 'Select a county above'}</p>
 
-      {error && <div className="text-red-600 mb-4">Error: {error}</div>}
+      {error && <div className="text-danger mb-4">Error: {error}</div>}
       {loading && <LoadingState />}
 
       {!loading && !error && (

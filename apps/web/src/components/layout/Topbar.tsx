@@ -51,9 +51,12 @@ export const Topbar: React.FC<{ onMenuClick?: () => void; mobileMenuOpen?: boole
         </div>
 
         <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="hidden lg:block">
-            <CountySelector />
-          </div>
+          {/* Was `hidden lg:block`, which hid the county scope on anything
+              smaller than a large desktop - including a typical laptop at a
+              demo. Since the selection persists in localStorage, a hidden
+              filter made a scoped view look like missing data. The scope a
+              user is working in must never be invisible. */}
+          <CountySelector />
 
           <ThemeToggle />
 

@@ -17,7 +17,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, roles }) => {
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) {
     return (
-      <div className="p-4 text-red-600">
+      <div className="p-4 text-danger">
         Your account ({user.role}) doesn't have access to this page.
       </div>
     );

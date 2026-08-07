@@ -46,7 +46,7 @@ export const Register: React.FC = () => {
           <label className="block text-sm font-medium mb-1">Password</label>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
         </div>
-        {error && <div className="text-red-600 text-sm">{error}</div>}
+        {error && <div className="text-danger text-sm">{error}</div>}
         <Button type="submit" disabled={submitting}>
           {submitting ? 'Creating account...' : 'Create account'}
         </Button>

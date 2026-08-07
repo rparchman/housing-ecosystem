@@ -163,7 +163,7 @@ export const ParcelDetailPanel: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto p-4">
               {loading && <LoadingState />}
-              {error && <div className="text-red-600 text-sm">Error: {error}</div>}
+              {error && <div className="text-danger text-sm">Error: {error}</div>}
 
               {!loading && !error && parcel && (
                 <>

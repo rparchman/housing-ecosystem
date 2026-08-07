@@ -70,8 +70,8 @@ export const AdminDashboard: React.FC = () => {
       <p className="text-ink-muted mb-4">Signed in as {user?.email} ({user?.role})</p>
 
       <h2 className="text-lg font-semibold mb-2">Offers awaiting a decision</h2>
-      {error && <div className="text-red-600 mb-4">Error: {error}</div>}
-      {actionError && <div className="text-red-600 mb-4">Error: {actionError}</div>}
+      {error && <div className="text-danger mb-4">Error: {error}</div>}
+      {actionError && <div className="text-danger mb-4">Error: {actionError}</div>}
       {loading && <LoadingState />}
 
       {!loading && offers.length === 0 && !error && (
@@ -166,7 +166,7 @@ const UserManagement: React.FC<{ currentUserId: number | null }> = ({ currentUse
   return (
     <div className="mt-8">
       <h2 className="text-lg font-semibold mb-2">User management</h2>
-      {error && <div className="text-red-600 mb-4">Error: {error}</div>}
+      {error && <div className="text-danger mb-4">Error: {error}</div>}
       {loading && <LoadingState />}
 
       {!loading && users.length > 0 && (
@@ -271,7 +271,7 @@ const CountyRightsCell: React.FC<{ targetUser: User; onUpdated: (u: User) => voi
 
       {open && (
         <div className="absolute z-10 mt-1 w-64 max-h-64 overflow-y-auto bg-card border border-surface-200 rounded-xl shadow-sm p-2 text-left">
-          {error && <div className="text-red-600 text-xs mb-1">{error}</div>}
+          {error && <div className="text-danger text-xs mb-1">{error}</div>}
           {MICHIGAN_COUNTIES.map((c) => (
             <label key={c} className="flex items-center gap-2 text-xs py-0.5 font-normal">
               <input type="checkbox" checked={draft.includes(c)} onChange={() => toggle(c)} />

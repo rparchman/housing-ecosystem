@@ -18,7 +18,8 @@
     "react-leaflet": "^4.2.1",
     "leaflet.markercluster": "^1.5.3",
     "react-leaflet-cluster": "^2.1.0",
-    "lucide-react": "^0.400.0"
+    "lucide-react": "^0.400.0",
+    "@fontsource-variable/inter": "^5.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.5",

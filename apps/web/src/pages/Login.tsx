@@ -35,7 +35,7 @@ export const Login: React.FC = () => {
           <label className="block text-sm font-medium mb-1">Password</label>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
-        {error && <div className="text-red-600 text-sm">{error}</div>}
+        {error && <div className="text-danger text-sm">{error}</div>}
         <Button type="submit" disabled={loading}>
           {loading ? 'Signing in...' : 'Sign in'}
         </Button>

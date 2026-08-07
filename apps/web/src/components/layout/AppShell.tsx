@@ -21,6 +21,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="flex min-h-screen bg-surface-100">
+      {/* Skip link. Visually hidden until focused, so the first Tab on any
+          page offers a jump past the sidebar. Without it a keyboard or
+          screen-reader user traverses every nav item on every page before
+          reaching content - a WCAG 2.4.1 (Bypass Blocks) failure, and one
+          of the first things an accessibility audit checks. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-[3000] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-card focus:text-ink focus:shadow-lg focus:ring-2 focus:ring-brand-500"
+      >
+        Skip to main content
+      </a>
+
       <Sidebar />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -64,7 +76,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </nav>
         )}
 
-        <main className="flex-1 min-w-0">{children}</main>
+        {/* tabIndex={-1} so the skip link can actually move focus here.
+            Without it the browser scrolls to the anchor but focus stays on
+            the link, and the next Tab returns to the sidebar - which makes
+            the skip link look like it works while doing nothing. */}
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
+          {children}
+        </main>
       </div>
 
       <ParcelDetailPanel />

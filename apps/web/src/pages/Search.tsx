@@ -111,7 +111,7 @@ export const Search: React.FC = () => {
       </div>
 
       {loading && <LoadingState />}
-      {error && <div className="text-red-600 mb-4">Error: {error}</div>}
+      {error && <div className="text-danger mb-4">Error: {error}</div>}
 
       {!loading && !error && query.length >= 1 && query.length < 2 && (
         <div className="text-sm text-ink-muted">Keep typing — at least 2 characters to search.</div>

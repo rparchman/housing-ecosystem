@@ -117,7 +117,7 @@ export const GlobalSearch: React.FC = () => {
       )}
 
       {open && !loading && error && (
-        <div className="absolute z-20 mt-1 w-80 bg-card border border-red-200 rounded-xl shadow-sm px-3 py-2 text-sm text-red-600">
+        <div className="absolute z-20 mt-1 w-80 bg-card border border-danger-border rounded-xl shadow-sm px-3 py-2 text-sm text-danger">
           Search failed: {error}
         </div>
       )}

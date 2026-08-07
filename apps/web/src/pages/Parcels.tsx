@@ -386,14 +386,14 @@ export const Parcels: React.FC = () => {
           load is worth cutting in for, because everything below it is
           stale or empty. */}
       {error && (
-        <div role="alert" className="text-red-600 mb-4">
+        <div role="alert" className="text-danger mb-4">
           Error: {error}
         </div>
       )}
       {loading && <LoadingState />}
 
       {mapTruncated && (
-        <div className="mb-2 text-xs text-amber-700">
+        <div className="mb-2 text-xs text-warning">
           Map is showing the first {visibleMapParcels.length.toLocaleString()} matching parcels. Narrow the filters to see the rest.
         </div>
       )}
@@ -455,7 +455,7 @@ export const Parcels: React.FC = () => {
       </div>
 
       {!loading && !error && visibleParcels.length === 0 ? (
-        <div className="text-center text-ink-muted py-12 border rounded">
+        <div className="text-center text-ink-muted py-12 border border-line rounded-xl bg-card">
           No parcels match these filters.
           {hasFilters && (
             <>

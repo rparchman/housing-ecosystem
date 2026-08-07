@@ -26,6 +26,17 @@
   --c-surface-100: 245 245 245;
   --c-surface-200: 224 224 224;
 
+  /* Status. Light-mode values match Tailwind red-600 / amber-700 /
+     green-800, so nothing shifts visually in the theme people already
+     reviewed. */
+  --c-danger: 220 38 38;
+  --c-danger-bg: 254 242 242;
+  --c-danger-border: 254 202 202;
+  --c-warning: 180 83 9;
+  --c-warning-bg: 255 251 235;
+  --c-success: 22 101 52;
+  --c-success-bg: 240 253 244;
+
   --shadow-color: 0 0 0;
   --map-tile-filter: none;
 }
@@ -48,6 +59,20 @@
 
   --c-surface-100: 27 37 54;
   --c-surface-200: 40 52 72;
+
+  /* Lightened deliberately. Tailwind's red-600 (#DC2626) on this canvas is
+     about 3.6:1 - below the 4.5:1 AA floor for body text. #F87171 reaches
+     roughly 6.4:1. Failing contrast on an ERROR message is the worst place
+     to fail it: that text is what someone reads when they are already
+     stuck. Backgrounds are dark tints rather than the light-mode washes,
+     which would glow. */
+  --c-danger: 248 113 113;
+  --c-danger-bg: 60 20 24;
+  --c-danger-border: 127 29 29;
+  --c-warning: 251 191 36;
+  --c-warning-bg: 60 45 12;
+  --c-success: 74 222 128;
+  --c-success-bg: 12 48 28;
 
   --shadow-color: 0 0 0;
   /* Leaflet's tiles are baked raster images, so they cannot be themed by

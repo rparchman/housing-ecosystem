@@ -23,7 +23,7 @@ export const PropertyDetail: React.FC = () => {
   }, [id]);
 
   if (loading) return <div className="p-4"><LoadingState /></div>;
-  if (error) return <div className="p-4 text-red-600">Error: {error}</div>;
+  if (error) return <div className="p-4 text-danger">Error: {error}</div>;
   if (!parcel) return null;
 
   return (

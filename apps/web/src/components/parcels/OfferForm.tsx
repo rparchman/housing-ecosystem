@@ -55,7 +55,7 @@ export const OfferForm: React.FC<{ parcelId: string }> = ({ parcelId }) => {
   };
 
   if (confirmation) {
-    return <div className="border rounded p-4 bg-green-50 text-green-800">{confirmation}</div>;
+    return <div className="border rounded p-4 bg-success-bg text-success">{confirmation}</div>;
   }
 
   return (
@@ -99,7 +99,7 @@ export const OfferForm: React.FC<{ parcelId: string }> = ({ parcelId }) => {
             onChange={(e) => setNotes(e.target.value)}
           />
         </div>
-        {error && <div className="text-red-600 text-sm">{error}</div>}
+        {error && <div className="text-danger text-sm">{error}</div>}
         <Button type="submit" disabled={submitting}>
           {submitting ? 'Submitting...' : 'Submit offer'}
         </Button>
