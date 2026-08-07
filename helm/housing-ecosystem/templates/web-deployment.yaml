@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.webName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.webName" . }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.webName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.webName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.web.imagePullSecrets 0).name }}
+      containers:
+        - name: web
+          image: {{ .Values.web.image }}
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: {{ .Values.web.resources.requests.cpu }}
+              memory: {{ .Values.web.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.web.resources.limits.cpu }}
+              memory: {{ .Values.web.resources.limits.memory }}

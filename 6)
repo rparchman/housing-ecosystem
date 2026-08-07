@@ -1,1 +1,0 @@
-                    if line.lower().startswith("parcel") or (line.replace("-","").isdigit() and len(line)

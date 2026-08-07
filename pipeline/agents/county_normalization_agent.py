@@ -25,7 +25,7 @@ class CountyNormalizationAgent:
         unified = {}
 
         for county, records in self.data["joined"].items():
-            unified[county] = []
+            unified.setdefault(county, [])
 
             field_map = FIELD_MAPS.get(county, {})
 
@@ -34,6 +34,23 @@ class CountyNormalizationAgent:
                 unified_record = UnifiedParcelModel.normalize(parcel, field_map)
                 unified_record["landbank"] = record
                 unified[county].append(unified_record)
+
+        # ParcelJoinAgent puts a record in "unmatched" whenever there's no
+        # GIS parcel to join against — either the match failed, or (as with
+        # Wayne, which isn't in counties_validated.json yet) the county has
+        # no GIS endpoint configured at all. Previously these were dropped
+        # here entirely and never reached the seeded dataset, even when the
+        # land bank source itself already supplies coordinates (e.g.
+        # ePropertyPlus-based sources return latitude/longitude directly —
+        # see pipeline/scrapers/wayne_lb.py). This fallback keeps those
+        # records instead of silently losing real inventory.
+        for county, records in self.data.get("unmatched", {}).items():
+            unified.setdefault(county, [])
+            for record in records:
+                lat, lon = record.get("latitude"), record.get("longitude")
+                if lat is None or lon is None:
+                    continue
+                unified[county].append(UnifiedParcelModel.from_landbank_only(record, lat, lon))
 
         return unified
 

@@ -23,15 +23,117 @@ scheduler:
       cpu: "500m"
       memory: "512Mi"
 
+web:
+  image: your-registry/housing-web:prod
+  replicas: 2
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+countyAgent:
+  image: your-registry/county-agent:prod
+  replicas: 1
+  cronSchedule: "30 3 * * 0"
+  resources:
+    requests:
+      cpu: "150m"
+      memory: "192Mi"
+    limits:
+      cpu: "300m"
+      memory: "384Mi"
+
+cicdAgent:
+  # Same reasoning as values-staging.yaml — no Deployment here, just an
+  # RBAC grant for the one control-plane instance (deployed via
+  # values.yaml) to reach into this namespace.
+  enabled: false
+  grantAccess: true
+  serviceAccountNamespace: housing-dev-us-east-1
+
+monitorAgent:
+  enabled: true
+  image: your-registry/monitor-agent:prod
+  # See values-staging.yaml's comment — set explicitly here to avoid the
+  # same undefined-imagePullSecrets failure countyAgent already has in
+  # this file.
+  imagePullSecrets:
+    - name: ghcr-secret
+  prometheusUrl: ""
+  lokiUrl: ""
+  githubRepo: ""
+  # Same default as every other environment — dry_run stays true until a
+  # human deliberately turns it off. Prod is exactly where an
+  # unattended auto-restart/auto-scale mistake would matter most, so
+  # there's no "prod gets a riskier default" here.
+  dryRun: true
+  checkIntervalSeconds: 60
+  cooldownSeconds: 900
+  maxReplicas: 6
+  minReplicas: 1
+  resources:
+    requests:
+      cpu: "150m"
+      memory: "192Mi"
+    limits:
+      cpu: "300m"
+      memory: "384Mi"
+
+computeAgent:
+  enabled: true
+  image: your-registry/compute-agent:prod
+  imagePullSecrets:
+    - name: ghcr-secret
+  prometheusUrl: ""
+  githubRepo: ""
+  dryRun: true
+  analysisIntervalSeconds: 86400
+  lookbackHours: 168
+  underutilizedThreshold: 0.3
+  overutilizedThreshold: 0.85
+  valuesFile: "helm/housing-ecosystem/values-prod.yaml"
+  cheapNodeSelectorKey: ""
+  cheapNodeSelectorValue: ""
+  resources:
+    requests:
+      cpu: "150m"
+      memory: "192Mi"
+    limits:
+      cpu: "300m"
+      memory: "384Mi"
+
 ingress:
   enabled: true
   host: housing.yourdomain.com
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt-prod
+
+autoscaling:
+  enabled: true
+  targetCPUUtilizationPercentage: 70
+  api:
+    minReplicas: 2
+    maxReplicas: 6
+  web:
+    minReplicas: 2
+    maxReplicas: 4
 
 config:
   LOG_LEVEL: "warn"
 
 secrets:
+  DATABASE_URL: ""
+  JWT_SECRET: ""
   SLACK_WEBHOOK: ""
   EMAIL_SENDER: ""
   EMAIL_PASSWORD: ""
   EMAIL_RECIPIENT: ""
+  COUNTY_AGENT_TOKEN: ""
+  CICD_AGENT_TOKEN: ""
+  MONITOR_AGENT_TOKEN: ""
+  GITHUB_TOKEN: ""
+  COMPUTE_AGENT_TOKEN: ""

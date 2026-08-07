@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+gunicorn
+requests
+apscheduler
+python-dotenv
+PyYAML

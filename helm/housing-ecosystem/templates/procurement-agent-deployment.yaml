@@ -1,0 +1,49 @@
+{{- if .Values.procurementAgent.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.procurementAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.procurementAgentName" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.procurementAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.procurementAgentName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.procurementAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: procurement-agent
+          image: {{ .Values.procurementAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.procurementAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.procurementAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.procurementAgent.resources.requests.cpu }}
+              memory: {{ .Values.procurementAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.procurementAgent.resources.limits.cpu }}
+              memory: {{ .Values.procurementAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

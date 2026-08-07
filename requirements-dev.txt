@@ -1,5 +1,16 @@
 fastapi
 uvicorn
 pytest
-httpx2
+httpx
 requests
+psycopg2-binary
+python-dotenv
+python-jose[cryptography]
+passlib[bcrypt]
+# See deployment/api/requirements.txt — passlib 1.7.4 breaks under
+# bcrypt>=4.1 (AttributeError: module 'bcrypt' has no attribute '__about__').
+bcrypt<4.1
+email-validator
+python-multipart
+pyshp
+pyproj

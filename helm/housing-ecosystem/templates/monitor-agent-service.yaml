@@ -1,0 +1,20 @@
+{{- if .Values.monitorAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentServiceName" . }}
+spec:
+  # ClusterIP only, same reasoning as county-agent-service.yaml /
+  # cicd-agent-service.yaml — GET /status and POST /run (manual on-demand
+  # check trigger) are cluster-internal operational endpoints, not
+  # public. The scheduled checks that matter run on their own via the
+  # in-process interval loop (monitor_agent/main.py); nothing external
+  # needs to reach this service for the agent to do its job.
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.monitorAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

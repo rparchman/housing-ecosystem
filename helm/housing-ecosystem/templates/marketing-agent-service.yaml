@@ -1,0 +1,14 @@
+{{- if .Values.marketingAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.marketingAgentServiceName" . }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.marketingAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

@@ -1,0 +1,16 @@
+{{- if .Values.computeAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentServiceName" . }}
+spec:
+  # ClusterIP only — GET /status and POST /run are cluster-internal
+  # operational endpoints, same reasoning as monitor-agent-service.yaml.
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.computeAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

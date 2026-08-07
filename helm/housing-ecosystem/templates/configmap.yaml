@@ -4,6 +4,13 @@ metadata:
   name: {{ include "housing-ecosystem.apiName" . }}-config
 data:
   LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  # Derived from ingress.host rather than duplicated per values file — the
+  # ingress already serves web + API from this one host (see
+  # templates/ingress.yaml), so this is a single source of truth. Only
+  # exercised if web and API are ever split onto separate origins; today
+  # the same-origin request never triggers a CORS check at all. See
+  # api/server.py.
+  ALLOWED_ORIGINS: {{ printf "https://%s" .Values.ingress.host | quote }}
 
 ---
 apiVersion: v1
@@ -12,3 +19,139 @@ metadata:
   name: {{ include "housing-ecosystem.schedulerName" . }}-config
 data:
   LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.countyAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+
+{{- if .Values.cicdAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  REGISTRY: {{ .Values.cicdAgent.registry | quote }}
+  HELM_RELEASE_PREFIX: {{ .Values.global.appName | quote }}
+{{- end }}
+
+{{- if .Values.monitorAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  # Non-secret: URLs, not credentials. Both optional — see
+  # monitor_agent/config.py's module docstring on why "unset" is treated
+  # as "skip this check", not an error. Empty string here (the default in
+  # every values file) means unset; monitor_agent/config.py's
+  # `os.environ.get(...) or None` treats "" the same as unset.
+  PROMETHEUS_URL: {{ .Values.monitorAgent.prometheusUrl | default "" | quote }}
+  LOKI_URL: {{ .Values.monitorAgent.lokiUrl | default "" | quote }}
+  GITHUB_REPO: {{ .Values.monitorAgent.githubRepo | default "" | quote }}
+  MONITOR_AGENT_DRY_RUN: {{ .Values.monitorAgent.dryRun | default true | quote }}
+  MONITOR_CHECK_INTERVAL_SECONDS: {{ .Values.monitorAgent.checkIntervalSeconds | default 60 | quote }}
+  MONITOR_ACTION_COOLDOWN_SECONDS: {{ .Values.monitorAgent.cooldownSeconds | default 900 | quote }}
+  MONITOR_MAX_REPLICAS: {{ .Values.monitorAgent.maxReplicas | default 4 | quote }}
+  MONITOR_MIN_REPLICAS: {{ .Values.monitorAgent.minReplicas | default 1 | quote }}
+{{- end }}
+
+{{- if .Values.computeAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  PROMETHEUS_URL: {{ .Values.computeAgent.prometheusUrl | default "" | quote }}
+  GITHUB_REPO: {{ .Values.computeAgent.githubRepo | default "" | quote }}
+  COMPUTE_AGENT_DRY_RUN: {{ .Values.computeAgent.dryRun | default true | quote }}
+  COMPUTE_ANALYSIS_INTERVAL_SECONDS: {{ .Values.computeAgent.analysisIntervalSeconds | default 86400 | quote }}
+  COMPUTE_LOOKBACK_HOURS: {{ .Values.computeAgent.lookbackHours | default 168 | quote }}
+  COMPUTE_UNDERUTILIZED_THRESHOLD: {{ .Values.computeAgent.underutilizedThreshold | default 0.3 | quote }}
+  COMPUTE_OVERUTILIZED_THRESHOLD: {{ .Values.computeAgent.overutilizedThreshold | default 0.85 | quote }}
+  # Points this instance at ITS OWN environment's values file as the
+  # "configured" baseline — see compute_agent/config.py's Settings.values_file
+  # docstring on why this can't just always be values.yaml.
+  COMPUTE_VALUES_FILE: {{ .Values.computeAgent.valuesFile | default "helm/housing-ecosystem/values.yaml" | quote }}
+  # Empty by default — no second, cheaper node pool exists in this
+  # project's infrastructure today (confirmed by investigation). Set
+  # both once you actually provision one.
+  CHEAP_NODE_SELECTOR_KEY: {{ .Values.computeAgent.cheapNodeSelectorKey | default "" | quote }}
+  CHEAP_NODE_SELECTOR_VALUE: {{ .Values.computeAgent.cheapNodeSelectorValue | default "" | quote }}
+{{- end }}
+
+{{- if .Values.storageAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.storageAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  STORAGE_AGENT_DRY_RUN: {{ .Values.storageAgent.dryRun | default true | quote }}
+  STORAGE_RUN_INTERVAL_SECONDS: {{ .Values.storageAgent.runIntervalSeconds | default 86400 | quote }}
+  STORAGE_STALE_CUTOFF_DAYS: {{ .Values.storageAgent.staleCutoffDays | default 180 | quote }}
+  STORAGE_ARCHIVE_DIR: {{ .Values.storageAgent.archiveDir | default "/app/data/archive" | quote }}
+  STORAGE_ARCHIVE_RETENTION_DAYS: {{ .Values.storageAgent.archiveRetentionDays | default 90 | quote }}
+  # Empty by default — no S3 (or other object storage) bucket exists in
+  # this project's infrastructure today. Set once you actually provision
+  # a cold-storage bucket; see storage_agent/migrate.py.
+  STORAGE_S3_BUCKET: {{ .Values.storageAgent.s3Bucket | default "" | quote }}
+  STORAGE_S3_PREFIX: {{ .Values.storageAgent.s3Prefix | default "cold-archive/" | quote }}
+  STORAGE_S3_STORAGE_CLASS: {{ .Values.storageAgent.s3StorageClass | default "STANDARD_IA" | quote }}
+  GITHUB_REPO: {{ .Values.storageAgent.githubRepo | default "" | quote }}
+{{- end }}
+
+{{- if .Values.procurementAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.procurementAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  PROCUREMENT_AGENT_DRY_RUN: {{ .Values.procurementAgent.dryRun | default true | quote }}
+  PROCUREMENT_RUN_INTERVAL_SECONDS: {{ .Values.procurementAgent.runIntervalSeconds | default 86400 | quote }}
+  PROCUREMENT_DEADLINE_LOOKAHEAD_DAYS: {{ .Values.procurementAgent.deadlineLookaheadDays | default 7 | quote }}
+  PROCUREMENT_STALLED_OFFER_DAYS: {{ .Values.procurementAgent.stalledOfferDays | default 14 | quote }}
+  PROCUREMENT_OUTPUT_DIR: {{ .Values.procurementAgent.outputDir | default "/app/data/documents" | quote }}
+  GITHUB_REPO: {{ .Values.procurementAgent.githubRepo | default "" | quote }}
+{{- end }}
+
+{{- if .Values.marketingAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.marketingAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  MARKETING_AGENT_DRY_RUN: {{ .Values.marketingAgent.dryRun | default true | quote }}
+  MARKETING_RUN_INTERVAL_SECONDS: {{ .Values.marketingAgent.runIntervalSeconds | default 86400 | quote }}
+  MARKETING_FOLLOWUP_AFTER_DAYS: {{ .Values.marketingAgent.followupAfterDays | default 21 | quote }}
+  SMTP_SERVER: {{ .Values.marketingAgent.smtpServer | default "smtp.gmail.com" | quote }}
+  SMTP_PORT: {{ .Values.marketingAgent.smtpPort | default 465 | quote }}
+{{- end }}
+
+{{- if .Values.riskAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "housing-ecosystem.riskAgentName" . }}-config
+data:
+  LOG_LEVEL: {{ .Values.config.LOG_LEVEL | quote }}
+  RISK_AGENT_DRY_RUN: {{ .Values.riskAgent.dryRun | default true | quote }}
+  RISK_RUN_INTERVAL_SECONDS: {{ .Values.riskAgent.runIntervalSeconds | default 86400 | quote }}
+  RISK_REPO_ROOT: {{ .Values.riskAgent.repoRoot | default "/app" | quote }}
+  GITHUB_REPO: {{ .Values.riskAgent.githubRepo | default "" | quote }}
+{{- end }}

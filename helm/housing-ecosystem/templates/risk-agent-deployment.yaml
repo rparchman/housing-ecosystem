@@ -1,0 +1,52 @@
+{{- if .Values.riskAgent.enabled }}
+# No ServiceAccount/RBAC Role here — risk_agent never calls the
+# Kubernetes API (see risk_agent/config.py's module docstring); its
+# `helm template` calls are pure local rendering.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.riskAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.riskAgentName" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.riskAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.riskAgentName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.riskAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: risk-agent
+          image: {{ .Values.riskAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.riskAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.riskAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.riskAgent.resources.requests.cpu }}
+              memory: {{ .Values.riskAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.riskAgent.resources.limits.cpu }}
+              memory: {{ .Values.riskAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

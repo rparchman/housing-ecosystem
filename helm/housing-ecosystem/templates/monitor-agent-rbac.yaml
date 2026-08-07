@@ -1,0 +1,44 @@
+{{- if .Values.monitorAgent.enabled }}
+# Scoped to exactly what monitor_agent/actions.py and the reused
+# cicd_agent/k8s.py functions actually do in THIS namespace only — not
+# cluster-admin, not even namespace-admin:
+#   - pods: get/list/watch — get_pod_summary (status reporting) and to
+#     resolve kube_state_metrics pod-restart findings back to an owning
+#     Deployment.
+#   - deployments: get/list/watch — read current state.
+#   - deployments/scale: get/update/patch — `kubectl scale`
+#     (monitor_agent/actions.py:scale_deployment).
+#   - deployments: patch — `kubectl rollout restart` works by patching the
+#     pod template's restart annotation, which is a patch on the
+#     Deployment itself, not a separate subresource.
+#
+# No secrets access at all (unlike cicd-agent-rbac.yaml, which needs it
+# for Helm's own release-state Secrets) — this agent never touches Helm.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}-operator
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}-operator-binding
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "housing-ecosystem.monitorAgentName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}-operator
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

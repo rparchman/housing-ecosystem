@@ -1,0 +1,14 @@
+{{- if .Values.procurementAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.procurementAgentServiceName" . }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.procurementAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

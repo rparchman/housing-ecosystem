@@ -1,0 +1,14 @@
+{{- if .Values.riskAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.riskAgentServiceName" . }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.riskAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

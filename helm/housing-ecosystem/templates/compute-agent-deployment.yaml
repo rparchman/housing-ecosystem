@@ -1,0 +1,65 @@
+{{- if .Values.computeAgent.enabled }}
+# Deployed once per environment, same model as monitor-agent — this
+# instance analyzes and (opt-in) acts on its own namespace only.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentName" . }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.computeAgentName" . }}
+spec:
+  # Single replica — load-bearing, same reason as monitor-agent
+  # (deployment/compute-agent/gunicorn_conf.py): in-process scheduler,
+  # no shared state across replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.computeAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.computeAgentName" . }}
+    spec:
+      serviceAccountName: {{ include "housing-ecosystem.computeAgentName" . }}
+      imagePullSecrets:
+        - name: {{ (index .Values.computeAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: compute-agent
+          image: {{ .Values.computeAgent.image }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: COMPUTE_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.computeAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.computeAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.computeAgent.resources.requests.cpu }}
+              memory: {{ .Values.computeAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.computeAgent.resources.limits.cpu }}
+              memory: {{ .Values.computeAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

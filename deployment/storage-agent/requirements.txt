@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+gunicorn
+pydantic
+requests
+apscheduler
+psycopg2-binary
+python-dotenv
+boto3

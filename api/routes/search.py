@@ -1,24 +1,32 @@
 from fastapi import APIRouter
-from api.models.search_index import SearchIndex
+
+from api.db import get_cursor
+from api.routes.parcels import PARCEL_SELECT
 
 router = APIRouter()
-index = SearchIndex()
 
+
+@router.get("")
 @router.get("/")
 def search(q: str):
-    results = index.search(q)
-    return {"count": len(results), "results": results}
-
-    results = []
-
-    for r in data:
-        if (
-            q in (r.get("parcel_id") or "").upper()
-            or q in (r.get("address") or "").upper()
-            or q in (r.get("owner") or "").upper()
-            or (r.get("landbank") and q in (r["landbank"].get("program", "").upper()))
-            or (r.get("landbank") and q in (r["landbank"].get("status", "").upper()))
-        ):
-            results.append(r)
+    """
+    Searches parcels by id, address, owner, or land bank program/status.
+    """
+    like = f"%{q}%"
+    with get_cursor() as cur:
+        cur.execute(
+            f"""
+            {PARCEL_SELECT}
+            WHERE p.id ILIKE %(q)s
+               OR p.address ILIKE %(q)s
+               OR o.name ILIKE %(q)s
+               OR l.program ILIKE %(q)s
+               OR l.status ILIKE %(q)s
+            ORDER BY p.id
+            LIMIT 100
+            """,
+            {"q": like},
+        )
+        results = cur.fetchall()
 
     return {"count": len(results), "results": results}

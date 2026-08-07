@@ -1,0 +1,54 @@
+{{- if .Values.computeAgent.enabled }}
+# Scoped to exactly what compute_agent/scale.py does in THIS namespace:
+#   - deployments: get/list/watch/patch — move_to_cheaper_nodes
+#     (nodeSelector patch) and, if ever wired into an automated flow,
+#     patch_hpa_bounds's underlying rollout checks.
+#   - horizontalpodautoscalers: get/list/watch/patch —
+#     scale.patch_hpa_bounds (implemented, available, but not invoked by
+#     main.py's automatic daily loop today — see compute_agent/main.py's
+#     module docstring).
+#   - pods: get/list/watch — rollout verification (reused
+#     cicd_agent.k8s.wait_for_rollout).
+#   - verticalpodautoscalers (autoscaling.k8s.io): full CRUD — needed IF
+#     the VPA CRD is installed; harmless if it isn't (Kubernetes permits
+#     RBAC rules for resource types that don't currently exist).
+#
+# Deliberately NOT granted: cluster-scoped access to
+# CustomResourceDefinition (needed to affirmatively confirm the VPA CRD
+# is installed via `kubectl get crd ...`). That's a cluster-scoped
+# resource — granting read on it would require a ClusterRole, which no
+# other agent in this repo has been given either. scale.vpa_crd_installed()
+# already treats a permission-denied response from that command the same
+# as "not installed" (non-zero exit code either way), so this is a safe
+# default: worst case, VPA setup is skipped rather than attempted.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentName" . }}-operator
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["autoscaling.k8s.io"]
+    resources: ["verticalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "housing-ecosystem.computeAgentName" . }}-operator-binding
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "housing-ecosystem.computeAgentName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "housing-ecosystem.computeAgentName" . }}-operator
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

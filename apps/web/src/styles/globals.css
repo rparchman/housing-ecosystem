@@ -1,0 +1,216 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------
+   Theme tokens
+   ---------------------------------------------------------------------
+   Light is the default so the app renders correctly even if JavaScript
+   never runs. `.dark` on <html> swaps the values; see
+   src/state/themeStore.ts and the no-flash script in index.html.
+
+   Channels are space-separated RGB (not hex) so Tailwind's
+   <alpha-value> slot works - `bg-card/80` composes correctly.
+   --------------------------------------------------------------------- */
+:root {
+  --c-canvas: 243 244 246;
+  --c-card: 255 255 255;
+  --c-muted: 249 250 251;
+  --c-line: 229 231 235;
+  --c-rail: 17 24 39;
+
+  --c-ink: 17 24 39;
+  --c-ink-muted: 75 85 99;
+  --c-ink-subtle: 156 163 175;
+
+  --c-surface-100: 245 245 245;
+  --c-surface-200: 224 224 224;
+
+  --shadow-color: 0 0 0;
+  --map-tile-filter: none;
+}
+
+.dark {
+  /* Not pure black. A very dark blue-grey reduces the halation that makes
+     white text on #000 look like it's vibrating, and it leaves room for
+     an even darker nav rail to still read as "behind" the content. */
+  --c-canvas: 11 18 32;
+  --c-card: 19 28 43;
+  --c-muted: 27 37 54;
+  --c-line: 36 48 68;
+  --c-rail: 8 13 23;
+
+  /* Not pure white either - #E6EDF7 at ~13.5:1 on the canvas is well past
+     WCAG AAA while avoiding the glare of #FFF on a dark field. */
+  --c-ink: 230 237 247;
+  --c-ink-muted: 154 169 191;
+  --c-ink-subtle: 107 122 144;
+
+  --c-surface-100: 27 37 54;
+  --c-surface-200: 40 52 72;
+
+  --shadow-color: 0 0 0;
+  /* Leaflet's tiles are baked raster images, so they cannot be themed by
+     variables - they get inverted and hue-rotated back instead. Without
+     this the map stays a glowing white rectangle in the middle of a dark
+     page, which is the single most obvious "dark mode was bolted on"
+     tell. */
+  --map-tile-filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.65);
+}
+
+body {
+  @apply bg-canvas text-ink;
+  /* Prevents a white flash at the edges during rubber-band scrolling. */
+  background-color: rgb(var(--c-canvas));
+}
+
+@layer base {
+  /* Every link/button snapped color instantly on hover before this -
+     small thing, but it's the difference between the UI feeling "alive"
+     vs. static. Color and background only: transitioning `all` here would
+     also animate layout properties and make the theme switch look laggy. */
+  a,
+  button {
+    @apply transition-colors duration-150;
+  }
+
+  /* Keyboard-navigation focus ring. Browsers' default focus outline is
+     inconsistent (sometimes invisible against these colors) - this makes
+     "where am I" always clear for keyboard/screen-reader users without
+     adding a visible ring for mouse clicks (:focus-visible skips that).
+     ring-offset-canvas, not ring-offset-white: a white offset ring in
+     dark mode draws a bright halo around every focused control. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-canvas;
+  }
+
+  /* Native controls (date pickers, dropdown arrows, scrollbars) render
+     from the OS light palette unless told otherwise. Without this, dark
+     mode gets white scrollbars and a white calendar popup. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Theme transition
+   ---------------------------------------------------------------------
+   Applied only while switching (class toggled by the store), so it never
+   interferes with hover transitions or first paint. Respects
+   prefers-reduced-motion.
+   --------------------------------------------------------------------- */
+.theme-transition,
+.theme-transition * {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-transition,
+  .theme-transition * {
+    transition: none;
+  }
+}
+
+/* Map marker/cluster styling (components/map/ClusterPillIcon.tsx,
+   parcelIcons.ts). Plain CSS, not Tailwind utilities, since these are
+   injected into Leaflet's own DOM via divIcon HTML strings rather than
+   rendered as JSX - Tailwind's content scanner wouldn't see classes
+   embedded in a template string, so real rules are needed here. */
+.parcel-cluster-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 24px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 150ms ease-out;
+}
+.parcel-cluster-pill:hover {
+  transform: scale(1.12);
+}
+
+.parcel-marker-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 150ms ease-out;
+}
+.parcel-marker-dot:hover {
+  transform: scale(1.25);
+}
+
+/* A white marker ring disappears against dark tiles; the dot border
+   follows the card color so markers stay legible in both themes. */
+.dark .parcel-marker-dot {
+  border-color: rgb(var(--c-card));
+}
+
+/* ---------------------------------------------------------------------
+   Leaflet chrome
+   --------------------------------------------------------------------- */
+.leaflet-container {
+  background: rgb(var(--c-muted));
+}
+
+.leaflet-tile-pane {
+  filter: var(--map-tile-filter);
+}
+
+/* Popups, controls and attribution are Leaflet's own DOM with hardcoded
+   white backgrounds - themed here rather than left as bright rectangles. */
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip,
+.dark .leaflet-control-layers,
+.dark .leaflet-bar a {
+  background: rgb(var(--c-card));
+  color: rgb(var(--c-ink));
+  border-color: rgb(var(--c-line));
+}
+
+.dark .leaflet-bar a:hover {
+  background: rgb(var(--c-muted));
+}
+
+.dark .leaflet-control-attribution {
+  background: rgb(var(--c-card) / 0.8);
+  color: rgb(var(--c-ink-subtle));
+}
+
+.dark .leaflet-control-attribution a {
+  color: rgb(var(--c-ink-muted));
+}
+
+/* ---------------------------------------------------------------------
+   Scrollbars
+   ---------------------------------------------------------------------
+   color-scheme handles Firefox and the OS default; this styles WebKit's
+   so long tables and the detail panel don't show a light gutter.
+   --------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--c-canvas));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--c-line));
+  border-radius: 999px;
+  border: 2px solid rgb(var(--c-canvas));
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--c-ink-subtle));
+}

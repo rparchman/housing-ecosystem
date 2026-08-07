@@ -38,3 +38,30 @@ def sample_features(url: str, layer_id: int, limit: int = 5) -> Optional[List[Di
         return data.get("features", [])
     except Exception:
         return []
+
+
+def query_layer(url: str, layer_id: int, where: str, limit: int = 50, out_fields: str = "*") -> List[Dict[str, Any]]:
+    """
+    Runs a WHERE-clause query against an ArcGIS FeatureServer/MapServer layer.
+
+    Used by pipeline/joiners/* to match land bank listings to GIS parcel records.
+    Returns a list of flattened attribute dicts (geometry omitted — callers only
+    need attribute fields for matching).
+    """
+    try:
+        query_url = f"{url.rstrip('/')}/{layer_id}/query"
+        params = {
+            "where": where,
+            "outFields": out_fields,
+            "f": "json",
+            "resultRecordCount": limit,
+            "returnGeometry": False,
+        }
+        resp = requests.get(query_url, params=params, timeout=DEFAULT_TIMEOUT)
+        if resp.status_code != 200:
+            return []
+        data = resp.json()
+        features = data.get("features", [])
+        return [f["attributes"] for f in features if isinstance(f, dict) and "attributes" in f]
+    except Exception:
+        return []

@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "housing-ecosystem.countyAgentName" . }}-trigger
+spec:
+  # Weekly by default, matching the existing weekly_fusion_pipeline job's
+  # cadence (scheduler/scheduler_service.py) — this agent covers a
+  # different data path (GIS parcel polygons vs. land bank listings) but
+  # there's no reason to poll county GIS servers more often than that
+  # unless a specific source is known to update more frequently.
+  #
+  # This intentionally does NOT run inside scheduler/scheduler_service.py
+  # as an eighth APScheduler job. Two duplicate in-process schedulers
+  # already exist in this repo (pipeline/scripts/gis_maintenance.py,
+  # gis_monthly_refresh.py) running independently of scheduler_service.py's
+  # own jobs — a real, pre-existing bug worth fixing separately, not one
+  # to repeat here. A Kubernetes CronJob calling this agent's own HTTP
+  # endpoint keeps the trigger mechanism (K8s) separate from the agent's
+  # actual work (this Deployment), which is the standard pattern for a
+  # service meant to run periodically without embedding its own scheduler.
+  schedule: {{ .Values.countyAgent.cronSchedule | default "30 3 * * 0" | quote }}
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: trigger
+              image: curlimages/curl:8.10.1
+              env:
+                - name: AGENT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "housing-ecosystem.countyAgentName" . }}-secrets
+                      key: COUNTY_AGENT_TOKEN
+              command:
+                - sh
+                - -c
+                - |
+                  curl -sf -X POST \
+                    -H "X-Agent-Token: $AGENT_TOKEN" \
+                    -H "Content-Type: application/json" \
+                    -d '{}' \
+                    http://{{ include "housing-ecosystem.countyAgentServiceName" . }}/run

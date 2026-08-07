@@ -1,11 +1,49 @@
-anyio==4.14.1
-click==8.4.2
-colorama==0.4.6
-h11==0.16.0
-httptools==0.8.0
-idna==3.18
-python-dotenv==1.2.2
-PyYAML==6.0.3
-uvicorn==0.49.0
-watchfiles==1.2.0
-websockets==16.0
+# Runtime dependencies for the API and scheduler.
+#
+# This file previously contained only 11 transitive packages (anyio, click,
+# colorama, h11, httptools, idna, python-dotenv, PyYAML, uvicorn, watchfiles,
+# websockets) with no fastapi, psycopg2, passlib or python-jose — the shape of
+# a `pip freeze` taken from a half-built environment. Installing from it
+# produced a venv where `uvicorn api.server:app` died on `import fastapi`.
+#
+# Direct dependencies only, so pip resolves the transitive set itself.
+# requirements-dev.txt installs this plus the test/ingestion extras.
+
+# --- Web framework / server ---
+fastapi
+uvicorn[standard]
+python-multipart          # multipart form parsing (bulk-import upload)
+email-validator           # pydantic EmailStr on OfferRequest
+
+# --- Database ---
+psycopg2-binary
+
+# --- Auth ---
+python-jose[cryptography]
+# passlib REMOVED. It was only ever used for two functions (hash_password,
+# verify_password in api/auth.py), which now call bcrypt directly.
+#
+# passlib 1.7.4 is its last release, from 2020, and it cannot initialise its
+# bcrypt backend against bcrypt >= 4. On load it probes for an ancient
+# wraparound bug by hashing a deliberately over-long secret; modern bcrypt
+# raises "password cannot be longer than 72 bytes" instead of truncating, the
+# backend never finishes loading, and every verify() call raises - login
+# returns 500 for every user. The famous __about__ AttributeError is a
+# red herring: passlib traps it and only loses a log line.
+#
+# Two pins were possible: bcrypt<4.1, or drop the dead dependency. Pinning
+# holds a security-relevant library at a 2023 version to satisfy a package
+# that is no longer maintained, so the pin gets less safe over time.
+# The stored hash format ($2b$) is identical either way, so no password
+# resets were needed.
+bcrypt>=4.0
+
+# --- Config ---
+python-dotenv
+PyYAML
+
+# --- Scheduler ---
+apscheduler
+
+# --- Outbound HTTP (scrapers, GIS revalidation) ---
+requests

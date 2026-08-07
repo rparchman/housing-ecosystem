@@ -55,6 +55,88 @@ jobs:
           tags: |
             ${{ secrets.REGISTRY }}/gis-scheduler:${{ github.sha }}
 
+      - name: Build and push Web image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/web/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/housing-web:${{ github.sha }}
+
+      - name: Build and push County Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/county-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/county-agent:${{ github.sha }}
+
+      - name: Build and push Monitor Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/monitor-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/monitor-agent:${{ github.sha }}
+
+      - name: Build and push Compute Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/compute-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/compute-agent:${{ github.sha }}
+
+      - name: Build and push Storage Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/storage-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/storage-agent:${{ github.sha }}
+
+      - name: Build and push Procurement Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/procurement-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/procurement-agent:${{ github.sha }}
+
+      - name: Build and push Marketing Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/marketing-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/marketing-agent:${{ github.sha }}
+
+      - name: Build and push Risk Agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/risk-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.REGISTRY }}/risk-agent:${{ github.sha }}
+
+      # NOTE: there is deliberately no "Build and push CI/CD Agent image"
+      # step — found while adding the step above and worth flagging since
+      # it's a real gap, not an oversight in this change. cicd_agent's own
+      # image (values.yaml: cicdAgent.image) is pinned to a static ":dev"
+      # tag and isn't overridden by --set in the dev deploy step below, so
+      # today there is no CI path that rebuilds cicd-agent's image when
+      # cicd_agent/ code changes — it would need to be built and pushed
+      # manually, or this workflow extended with that step, before a
+      # cicd_agent code change would actually take effect in the cluster.
+
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
@@ -90,19 +172,104 @@ jobs:
           else
             echo "file=helm/housing-ecosystem/values.yaml" >> $GITHUB_OUTPUT
           fi
+          echo "env=$ENV" >> $GITHUB_OUTPUT
 
       - name: Install Helm
         uses: azure/setup-helm@v4
         with:
           version: "v3.14.0"
 
-      - name: Helm upgrade (multi-region)
+      # Namespace/release naming previously encoded region only
+      # ("housing-${REGION}" / "housing-ecosystem-${REGION}"), not
+      # environment — found while wiring up the CI/CD agent's
+      # staging-gates-production check, which depends on staging and prod
+      # actually being separate releases. Under the old naming, running
+      # this workflow for staging and later for prod against the same
+      # region would deploy prod directly on top of the staging release
+      # in the identical namespace — no isolation between them at all.
+      # Fixed by including environment in both names; this also now
+      # matches cicd_agent/main.py's own namespace scheme exactly
+      # (housing-staging / housing-prod), which is what makes the
+      # cross-check between them meaningful.
+      # secrets.MONITOR_GITHUB_TOKEN (a repo secret you create — a PAT with
+      # `issues:write` on this repo) is deliberately NOT named
+      # secrets.GITHUB_TOKEN in this GitHub Actions workflow, even though
+      # the Helm values key it maps to IS called GITHUB_TOKEN. GitHub
+      # Actions auto-injects its own `secrets.GITHUB_TOKEN` into every
+      # workflow run, scoped and valid only for that run's lifetime — using
+      # it here would silently bake an already-expired token into
+      # monitor-agent's long-running pod the moment this workflow run
+      # ends, breaking GitHub issue creation without any obvious error.
+      - name: Deploy (dev — direct helm upgrade)
+        if: steps.envfile.outputs.env == 'dev'
         run: |
           REGION="${{ github.event.inputs.region || 'us-east-1' }}"
-          RELEASE="housing-ecosystem-${REGION}"
+          RELEASE="housing-ecosystem-dev-${REGION}"
           helm upgrade --install "$RELEASE" helm/housing-ecosystem \
             -f ${{ steps.envfile.outputs.file }} \
             --set api.image=${{ secrets.REGISTRY }}/housing-api:${{ github.sha }} \
             --set scheduler.image=${{ secrets.REGISTRY }}/gis-scheduler:${{ github.sha }} \
-            --namespace housing-${REGION} \
+            --set web.image=${{ secrets.REGISTRY }}/housing-web:${{ github.sha }} \
+            --set countyAgent.image=${{ secrets.REGISTRY }}/county-agent:${{ github.sha }} \
+            --set monitorAgent.image=${{ secrets.REGISTRY }}/monitor-agent:${{ github.sha }} \
+            --set computeAgent.image=${{ secrets.REGISTRY }}/compute-agent:${{ github.sha }} \
+            --set storageAgent.image=${{ secrets.REGISTRY }}/storage-agent:${{ github.sha }} \
+            --set procurementAgent.image=${{ secrets.REGISTRY }}/procurement-agent:${{ github.sha }} \
+            --set marketingAgent.image=${{ secrets.REGISTRY }}/marketing-agent:${{ github.sha }} \
+            --set riskAgent.image=${{ secrets.REGISTRY }}/risk-agent:${{ github.sha }} \
+            --set-string secrets.DATABASE_URL=${{ secrets.DATABASE_URL }} \
+            --set-string secrets.JWT_SECRET=${{ secrets.JWT_SECRET }} \
+            --set-string secrets.COUNTY_AGENT_TOKEN=${{ secrets.COUNTY_AGENT_TOKEN }} \
+            --set-string secrets.CICD_AGENT_TOKEN=${{ secrets.CICD_AGENT_TOKEN }} \
+            --set-string secrets.MONITOR_AGENT_TOKEN=${{ secrets.MONITOR_AGENT_TOKEN }} \
+            --set-string secrets.GITHUB_TOKEN=${{ secrets.MONITOR_GITHUB_TOKEN }} \
+            --set-string secrets.COMPUTE_AGENT_TOKEN=${{ secrets.COMPUTE_AGENT_TOKEN }} \
+            --set-string secrets.STORAGE_AGENT_TOKEN=${{ secrets.STORAGE_AGENT_TOKEN }} \
+            --set-string secrets.PROCUREMENT_AGENT_TOKEN=${{ secrets.PROCUREMENT_AGENT_TOKEN }} \
+            --set-string secrets.MARKETING_AGENT_TOKEN=${{ secrets.MARKETING_AGENT_TOKEN }} \
+            --set-string secrets.RISK_AGENT_TOKEN=${{ secrets.RISK_AGENT_TOKEN }} \
+            --namespace housing-dev-${REGION} \
             --create-namespace
+
+      # Staging/prod go through the CI/CD agent instead of a bare `helm
+      # upgrade` — it validates first, deploys with --wait (so a rollout
+      # that never becomes healthy is actually detected, unlike the old
+      # unconditional upgrade), and auto-rolls-back on failure. Prod
+      # additionally requires the agent to confirm this exact image tag
+      # already deployed clean to staging — see cicd_agent/main.py.
+      - name: Validate (via CI/CD agent)
+        if: steps.envfile.outputs.env == 'staging' || steps.envfile.outputs.env == 'prod'
+        run: |
+          curl -sf -X POST "$CICD_AGENT_URL/validate" \
+            -H "Content-Type: application/json" \
+            -d "{\"base_ref\": \"origin/main\", \"head_ref\": \"${{ github.sha }}\"}"
+        env:
+          CICD_AGENT_URL: ${{ secrets.CICD_AGENT_URL }}
+
+      - name: Deploy to staging (via CI/CD agent)
+        if: steps.envfile.outputs.env == 'staging'
+        run: |
+          curl -sf -X POST "$CICD_AGENT_URL/deploy" \
+            -H "X-Agent-Token: $CICD_AGENT_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"environment\": \"staging\", \"image_tag\": \"${{ github.sha }}\", \"confirm\": true}"
+        env:
+          CICD_AGENT_URL: ${{ secrets.CICD_AGENT_URL }}
+          CICD_AGENT_TOKEN: ${{ secrets.CICD_AGENT_TOKEN }}
+
+      # Only reachable via workflow_dispatch with environment=prod — a
+      # human explicitly chose this, matching the file-level input
+      # description ("Environment (dev|staging|prod)"). The agent's own
+      # /deploy call adds the second, automated half of the gate: even
+      # with confirm=true here, it still verifies this image_tag actually
+      # deployed clean to staging first (412 if not) before touching prod.
+      - name: Deploy to prod (via CI/CD agent)
+        if: steps.envfile.outputs.env == 'prod'
+        run: |
+          curl -sf -X POST "$CICD_AGENT_URL/deploy" \
+            -H "X-Agent-Token: $CICD_AGENT_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"environment\": \"prod\", \"image_tag\": \"${{ github.sha }}\", \"confirm\": true}"
+        env:
+          CICD_AGENT_URL: ${{ secrets.CICD_AGENT_URL }}
+          CICD_AGENT_TOKEN: ${{ secrets.CICD_AGENT_TOKEN }}

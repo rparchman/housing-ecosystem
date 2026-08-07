@@ -1,0 +1,49 @@
+{{- if .Values.marketingAgent.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.marketingAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.marketingAgentName" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.marketingAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.marketingAgentName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.marketingAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: marketing-agent
+          image: {{ .Values.marketingAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.marketingAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.marketingAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.marketingAgent.resources.requests.cpu }}
+              memory: {{ .Values.marketingAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.marketingAgent.resources.limits.cpu }}
+              memory: {{ .Values.marketingAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

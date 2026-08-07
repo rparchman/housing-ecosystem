@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: housing_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-housing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-housing}
+    ports:
+      # 5433 on the host, not 5432: this machine also runs a native Windows
+      # PostgreSQL service bound to 0.0.0.0:5432, while Docker bound [::]:5432.
+      # With both listening, host connections landed on whichever server the
+      # name resolution picked — "localhost" went to Docker over IPv6,
+      # "127.0.0.1" went to the native install over IPv4 — producing
+      # password-authentication failures that no credential change could fix.
+      # The container still listens on 5432 internally, so the api service's
+      # db:5432 connection below is unaffected.
+      - "5433:5432"
+    volumes:
+      - housing_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-housing} -d ${POSTGRES_DB:-housing}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: deployment/api/Dockerfile
+    container_name: housing_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Uses POSTGRES_PASSWORD_URLENCODED, not POSTGRES_PASSWORD, because
+      # this value is embedded in a connection URI — a raw password
+      # containing a URI-reserved character (e.g. '#') silently truncates
+      # the string here (docker compose does plain text substitution, no
+      # URL-encoding). The `db` service below still uses the raw
+      # POSTGRES_PASSWORD, since that's passed directly to the Postgres
+      # image's own env var, not through a URI. Keep both in sync in .env.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-housing}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED must be set in .env (URL-encoded version of POSTGRES_PASSWORD)}@db:5432/${POSTGRES_DB:-housing}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    volumes:
+      - ./api:/app/api
+      - ./pipeline:/app/pipeline
+      - ./db:/app/db
+    ports:
+      - "8000:8000"
+
+volumes:
+  housing_db_data:

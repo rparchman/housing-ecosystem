@@ -1,11 +1,9 @@
 from fastapi import APIRouter
-import json
-from pathlib import Path
-from collections import Counter
+
+from api.db import get_cursor
 
 router = APIRouter()
 
-DATA_PATH = Path("pipeline/config/statewide_landbank_dataset.json")
 
 @router.get("/counts")
 def counts():
@@ -15,17 +13,17 @@ def counts():
         - land bank availability counts
         - program distribution
     """
-    data = json.loads(DATA_PATH.read_text())
+    with get_cursor() as cur:
+        cur.execute("SELECT county, count(*) AS n FROM parcels GROUP BY county")
+        counties = {row["county"]: row["n"] for row in cur.fetchall()}
 
-    counties = Counter([r["county"] for r in data])
-    programs = Counter([r["landbank"]["program"] for r in data if r["landbank"]])
-    statuses = Counter([r["landbank"]["status"] for r in data if r["landbank"]])
+        cur.execute("SELECT program, count(*) AS n FROM landbank_entries GROUP BY program")
+        programs = {row["program"]: row["n"] for row in cur.fetchall()}
 
-    return {
-        "counties": counties,
-        "programs": programs,
-        "statuses": statuses
-    }
+        cur.execute("SELECT status, count(*) AS n FROM landbank_entries GROUP BY status")
+        statuses = {row["status"]: row["n"] for row in cur.fetchall()}
+
+    return {"counties": counties, "programs": programs, "statuses": statuses}
 
 
 @router.get("/summary")
@@ -33,15 +31,21 @@ def summary():
     """
     Returns high-level statewide summary.
     """
-    data = json.loads(DATA_PATH.read_text())
+    with get_cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM parcels")
+        total_parcels = cur.fetchone()["n"]
 
-    total_parcels = len(data)
-    total_landbank = len([r for r in data if r["landbank"]])
-    available = len([r for r in data if r["landbank"] and r["landbank"]["status"] == "available"])
+        cur.execute("SELECT count(*) AS n FROM landbank_entries")
+        total_landbank = cur.fetchone()["n"]
+
+        cur.execute("SELECT count(*) AS n FROM landbank_entries WHERE status = 'available'")
+        available = cur.fetchone()["n"]
+
+    coverage_percent = round((total_landbank / total_parcels) * 100, 2) if total_parcels else 0.0
 
     return {
         "total_parcels": total_parcels,
         "landbank_properties": total_landbank,
         "available_landbank": available,
-        "coverage_percent": round((total_landbank / total_parcels) * 100, 2)
+        "coverage_percent": coverage_percent,
     }

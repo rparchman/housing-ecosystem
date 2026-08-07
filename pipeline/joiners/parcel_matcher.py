@@ -45,6 +45,6 @@ def match_by_parcel_id(parcel_id, gis_info):
         result = query_layer(gis_url, layer_id, where)
 
         if result:
-            return result
+            return result[0]
 
     return None

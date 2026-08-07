@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Browse Michigan land bank parcels statewide, submit offers, and track applications." />
+    <meta name="theme-color" content="#2563eb" />
+    <!-- Inline SVG favicon (simple house glyph) — no image asset/build
+         step needed, renders crisply at any size, and matches the app's
+         blue-600 accent color used throughout the UI. -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11.5 12 4l9 7.5'/%3E%3Cpath d='M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9'/%3E%3C/svg%3E"
+    />
+    <title>Housing Ecosystem</title>
+
+    <!--
+      Theme, applied BEFORE first paint.
+
+      This has to be inline and synchronous in <head>. If the dark class
+      were set from React instead, the browser would paint one light frame
+      first and every dark-mode user would get a white flash on every
+      navigation and reload - the "flash of incorrect theme". Deferring it
+      to the module bundle has the same problem, since type="module" is
+      implicitly deferred.
+
+      Duplicates the resolution logic in src/state/themeStore.ts on
+      purpose; the two are trivial and must agree. The try/catch is for
+      Safari private browsing, where reading localStorage throws - a theme
+      preference is not worth a blank page.
+    -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('housing_ecosystem_theme');
+          var pref = stored === 'light' || stored === 'dark' ? stored : 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document
+              .querySelector('meta[name="theme-color"]')
+              .setAttribute('content', '#0B1220');
+          }
+        } catch (e) {
+          /* no stored preference available; light default stands */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

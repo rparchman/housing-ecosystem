@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.countyAgentServiceName" . }}
+spec:
+  # ClusterIP only — not exposed via the ingress (see templates/ingress.yaml,
+  # which only routes /api and /). This agent's /run trigger is meant to be
+  # called from inside the cluster (the CronJob below), and /tiles is meant
+  # to be fetched by the main API/web tier server-side if/when the frontend
+  # adopts tile-based rendering, not directly from a browser.
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.countyAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP

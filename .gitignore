@@ -1,4 +1,28 @@
 
+# Local secrets — .env holds real DB/JWT credentials and must never be
+# committed. It was previously untracked but NOT ignored (one `git add .`
+# away from leaking). .env.example (committed) is the template to copy.
+.env
+
+# Python build artifacts / virtual envs — none of this was ignored before,
+# which is how an entire duplicate node_modules tree ended up committed
+# under apps/landbank/frontend historically. Not repeating that mistake.
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.venv-linux/
+.venv-requirements.txt
+.pytest_cache/
+
+# Node build artifacts
+node_modules/
+dist/
+apps/web/dist/
+
+# Local tool/session config — not app code, shouldn't be shared via the repo.
+.claude/
+
 # Local backups and temp files
 /backups/
 *.bak
@@ -17,3 +41,19 @@ data/raw/
 *.shp
 *.zip
 *.geojson
+
+# FUSE leaves these behind when a file is unlinked while still open - which
+# happens whenever an in-place edit (perl -pi, sed -i) runs against a
+# network/virtualised mount. They are stale pre-edit copies of real source
+# files, so committing them would put outdated duplicates of every component
+# in the repo.
+.fuse_hidden*
+
+# Archives. *.zip was already ignored; .7z and .tar were not, which is how
+# two 225MB copies of this repo ended up committed to its own history and
+# blocked a push (GitHub rejects any file over 100MB).
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.rar

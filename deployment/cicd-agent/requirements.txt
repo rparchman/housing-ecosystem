@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+gunicorn
+pydantic
+requests
+python-dotenv
+PyYAML

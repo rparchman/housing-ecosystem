@@ -1,0 +1,56 @@
+{{- if .Values.cicdAgent.grantAccess }}
+# Grants the cicd-agent ServiceAccount permission to manage Helm releases
+# and check rollout health IN THIS NAMESPACE ONLY — not cluster-admin,
+# not even namespace-admin. Deliberately scoped to exactly what
+# cicd_agent/helm.py and cicd_agent/k8s.py actually do: read/write Helm's
+# own release-state Secrets, and read (never write) Deployments/Pods/
+# ReplicaSets for rollout-status checks.
+#
+# This is set via cicdAgent.grantAccess=true in values-staging.yaml and
+# values-prod.yaml specifically (the only two environments
+# cicd_agent/main.py's _release_and_namespace() actually deploys to) —
+# NOT in values.yaml, since the cicd-agent Deployment itself
+# (cicd-agent-deployment.yaml) only exists once, gated by
+# cicdAgent.enabled=true there. The RoleBinding below references that
+# single ServiceAccount by name+namespace
+# (cicdAgent.serviceAccountNamespace) rather than assuming it lives in
+# this same namespace — Kubernetes RBAC explicitly supports a
+# RoleBinding in namespace B authorizing a ServiceAccount that lives in
+# namespace A.
+#
+# cicdAgent.serviceAccountNamespace MUST be set to match wherever the
+# actual cicd-agent-deployment.yaml + its ServiceAccount get deployed in
+# your specific cluster/region topology (the existing pipeline
+# parameterizes namespace by region — see
+# .github/workflows/cicd-housing-ecosystem.yml's `--namespace
+# housing-${REGION}` — so there's no single fixed answer here without
+# knowing that topology; the default below is a placeholder, not a
+# verified value).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}-deployer
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}-deployer-binding
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "housing-ecosystem.cicdAgentName" . }}
+    namespace: {{ .Values.cicdAgent.serviceAccountNamespace | default "default" }}
+roleRef:
+  kind: Role
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}-deployer
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

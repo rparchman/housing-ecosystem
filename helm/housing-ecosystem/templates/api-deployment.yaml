@@ -20,7 +20,10 @@ spec:
         - name: api
           image: {{ .Values.api.image }}
           ports:
-            - containerPort: 80
+            # gunicorn (deployment/api/gunicorn_conf.py) binds 0.0.0.0:8000 —
+            # this was previously 80, which doesn't match what the container
+            # actually listens on, so the Service below couldn't reach it.
+            - containerPort: 8000
           envFrom:
             - configMapRef:
                 name: {{ include "housing-ecosystem.apiName" . }}-config

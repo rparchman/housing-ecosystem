@@ -7,3 +7,13 @@ python-dotenv
 psycopg2-binary
 pandas
 numpy
+python-jose[cryptography]
+passlib[bcrypt]
+# passlib 1.7.4 (its latest release) breaks under bcrypt>=4.1 — bcrypt 4.1
+# removed the internal `__about__` module passlib reads to detect the
+# backend version, so hash_password()/verify_password() raise an unhandled
+# AttributeError on every call. Pinning bcrypt below that line is the
+# standard workaround until passlib ships a fix.
+bcrypt<4.1
+email-validator
+python-multipart

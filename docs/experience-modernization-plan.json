@@ -1,0 +1,375 @@
+{
+  "meta": {
+    "generated_at": "2026-08-07",
+    "app": "Michigan Housing Ecosystem",
+    "audience": "County land bank directors and staff (primary), residents applying for parcels (secondary)",
+    "method": "Static read of apps/web/src (33 components, 2775 lines) plus runtime verification of the API. Every finding below cites a real file. Items marked verified_by were observed, not inferred.",
+    "honesty_note": "An earlier pass of this audit claimed the parcel table was mouse-only and that images lacked alt text. Both were wrong: rows expose a real <button>, and there are no <img> elements at all (photos are external links). Those claims were removed rather than softened. Findings that survived are cited to a file and line."
+  },
+
+  "already_done_2026_08_07": [
+    "Dark mode with light/dark/system preference (state/themeStore.ts, no-flash inline script in index.html)",
+    "Semantic color tokens via CSS variables (tailwind.config.cjs) replacing hardcoded grays across 33 components",
+    "Themed Leaflet chrome including tile inversion, popups, controls, scrollbars (styles/globals.css)",
+    "prefers-reduced-motion honored on theme transition",
+    "API unreachable vs API error distinguished in lib/api.ts",
+    "aria-sort moved from <button> to <th> (ParcelTable.tsx) - it was invalid ARIA and silently ignored",
+    "inert + focus restore on the parcel detail drawer (ParcelDetailPanel.tsx)",
+    "aria-live result count and role=alert errors (pages/Parcels.tsx)"
+  ],
+
+  "ui_modernization": {
+    "visual_polish": [
+      {
+        "component": "ParcelTable",
+        "file": "components/parcels/ParcelTable.tsx",
+        "issue": "Zebra striping via bg-surface-100 on odd rows competes with the hover state and, in dark mode, produces three near-identical greys.",
+        "improvement": "Drop striping. Use a single card surface with a 1px bottom border and rely on hover + focus-visible for row tracking.",
+        "effort": "S"
+      },
+      {
+        "component": "Table density",
+        "file": "components/parcels/ParcelTable.tsx",
+        "issue": "Uniform p-2 on every cell. Nine columns at this density overflow horizontally on any laptop, so the demo scrolls sideways.",
+        "improvement": "Introduce a density toggle (comfortable/compact) and make Zoning + Description collapse below 1280px. Right-align Assessed Value and tabular-nums it so digits line up.",
+        "effort": "M"
+      },
+      {
+        "component": "Skeletons",
+        "file": "components/ui/Spinner.tsx",
+        "issue": "One spinner for every load. Table, map and drawer all blank entirely, so the layout jumps on arrival.",
+        "improvement": "Add a Skeleton primitive; render row-shaped placeholders in the table and a dimmed map. Reserve the spinner for actions, not page loads.",
+        "effort": "M"
+      },
+      {
+        "component": "Empty states",
+        "file": "pages/Parcels.tsx",
+        "issue": "Zero results renders an empty table with no message. Verified by scan: no empty-state copy anywhere in src.",
+        "improvement": "Explicit empty state naming the active filters with a one-click clear. This is the single most likely thing a director hits when they filter to their own county.",
+        "effort": "S",
+        "priority": "high"
+      },
+      {
+        "component": "Buttons",
+        "file": "components/ui/Button.tsx",
+        "issue": "Single variant. Destructive and secondary actions across the app are ad-hoc inline classes.",
+        "improvement": "variant: primary | secondary | ghost | destructive; size: sm | md. Minimum 44x44px hit area.",
+        "effort": "M"
+      },
+      {
+        "component": "Page shells",
+        "file": "pages/*.tsx",
+        "issue": "Each page re-implements its own heading and spacing.",
+        "improvement": "PageHeader component owning title, description, actions slot and breadcrumb.",
+        "effort": "S"
+      }
+    ],
+    "color_system": {
+      "status": "implemented",
+      "primary": "#4DA3FF",
+      "primary_hover": "#2E8AE6",
+      "accent": "#FFC107",
+      "canvas_light": "#F3F4F6",
+      "canvas_dark": "#0B1220",
+      "categorical": {
+        "residential": "#378ADD",
+        "commercial": "#7F77DD",
+        "landbank": "#639922",
+        "distressed": "#BA7517"
+      },
+      "usage_rules": "Semantic tokens only in components (bg-card, text-ink, text-ink-muted, border-line). Never a raw gray. Brand blue is reserved for interactive affordances; the four parcel colors are data categories and must not be reused as UI chrome.",
+      "outstanding": [
+        "No semantic status colors yet. Success/warning/danger are ad-hoc (text-red-600, text-amber-700 appear inline). Add success/warning/danger tokens with dark variants - text-red-600 on #0B1220 is roughly 3.6:1 and fails WCAG AA for body text."
+      ]
+    },
+    "typography": {
+      "font_family": "Inter",
+      "status": "NOT LOADED - this is a real defect",
+      "issue": "tailwind.config.cjs and the brand guidelines both specify Inter, but no @font-face or font link exists in index.html and no fontFamily is set in the Tailwind theme. The app currently renders in the browser default sans (Segoe UI on the demo laptop, Helvetica on a Mac). The design system's typeface is aspirational.",
+      "fix": "Self-host Inter variable woff2 in apps/web/public/fonts, add @font-face with font-display: swap, set theme.fontFamily.sans. Self-host rather than Google Fonts CDN: a government-facing app should not make a third-party request on every page load, and some county networks block it.",
+      "scale": {
+        "display": "28px/34px 700",
+        "h1": "22px/28px 600",
+        "h2": "18px/24px 600",
+        "body": "14px/20px 400",
+        "label": "13px/18px 500",
+        "caption": "12px/16px 400"
+      },
+      "rules": "Numeric columns use font-variant-numeric: tabular-nums. Never below 12px - this audience skews older and reads on projectors.",
+      "effort": "S",
+      "priority": "high"
+    }
+  },
+
+  "ux_flows": {
+    "onboarding": {
+      "issues": [
+        "There is none. A new staff account lands on /parcels with 3,989 rows and no indication of what to do.",
+        "No demo/sandbox mode, so a director evaluating the product cannot safely click Approve."
+      ],
+      "solutions": [
+        "First-run checklist on the county dashboard: set county policy, review the pending queue, score an offer. Persist per user; dismissible.",
+        "Empty-queue coaching: when a county has no pending offers, explain what will appear here rather than showing a blank table.",
+        "Read-only 'tour mode' seeded from db/seed_demo.py where writes are simulated. This matters more than a walkthrough - the fear at a demo is breaking real data."
+      ],
+      "effort": "L"
+    },
+    "navigation": {
+      "issues": [
+        "County selector lives in the topbar and is hidden below lg breakpoint (Topbar.tsx: 'hidden lg:block'). On a laptop at a demo it may simply not be there.",
+        "The selected county persists in localStorage with no visible indication on other pages, so a filtered view can look like missing data. Observed live: a logged-out visitor had 'Genesee' pre-selected from a previous session.",
+        "No breadcrumb or back affordance from the detail drawer."
+      ],
+      "solutions": [
+        "Promote county to a persistent scope chip visible at every breakpoint, with an explicit 'All counties' state.",
+        "Show the active scope in page headers: 'Parcels - Wayne County'.",
+        "Reset stored county on logout."
+      ],
+      "effort": "M",
+      "priority": "high"
+    },
+    "parcels_page_complexity": {
+      "file": "pages/Parcels.tsx",
+      "issue": "480 lines, 27 hooks. It owns filters, pagination, sorting, map state, URL sync and two independent fetches. Every change risks the demo path.",
+      "solutions": [
+        "Extract useParcelFilters (state + URL sync), useParcelData (list + map fetches), and ParcelsMap.",
+        "Target under 150 lines for the page component."
+      ],
+      "effort": "L"
+    },
+    "workflow": {
+      "issues": [
+        "The scoring form and approval action live in the drawer's Workflow tab with no indication that county policy may block approval until scored. The 409 arrives as a surprise.",
+        "History and Attachments tabs render 'coming soon' - visible in a demo, and both have working APIs already (/documents, /audit)."
+      ],
+      "solutions": [
+        "Read GET /settings/{county} on drawer open; if require_score_before_approval is true and score is null, disable Approve with an inline explanation instead of letting it fail.",
+        "Wire History to the audit trail and Attachments to /documents. The backends exist; the tabs are placeholders."
+      ],
+      "effort": "M",
+      "priority": "high"
+    }
+  },
+
+  "ai_features": {
+    "position": "Specced as requested, with a hard boundary. Read constraints first - the boundary is the important part of this section.",
+    "constraints": {
+      "no_model_output_in_the_decision_path": "No AI-generated value may be written to offers.score, offers.notes, or any approval field. The entire value proposition of this system to a land bank is that a disposition can be defended afterwards: who decided, when, and why. A model-authored justification in that field is unfalsifiable and, in a FOIA request or a losing-applicant challenge, indefensible. AI may summarize and retrieve; it may not decide or justify.",
+      "no_pii_to_third_party_models": "Offer records contain applicant names, emails, phone numbers and addresses. Sending them to a hosted model is a data-sharing decision requiring the county's approval and probably a DPA. Assume no until explicitly agreed.",
+      "disclosure": "Any AI-generated text shown to staff must be visually marked as generated and never persisted as if authored by a person.",
+      "no_infrastructure_today": "There is no LLM client, no embedding store, no vector column, and no API key handling anywhere in the repo. Every item below is net-new infrastructure, not a feature toggle."
+    },
+    "recommended_first": {
+      "name": "Structured search, no model",
+      "rationale": "The example query in the brief - 'Find parcels near Rockwood with tax issues' - decomposes into city ILIKE + tax_status IN (delinquent, distressed) + ST_DWithin. Postgres already has all three. It is free, instant, offline, auditable, and cannot hallucinate a parcel that does not exist. Build this before considering embeddings; it will satisfy most of the intent at a fraction of the cost and risk.",
+      "implementation": [
+        "Add a parsed query bar mapping natural phrases to filters via a keyword grammar (near X, in Y county, under $Z, delinquent, vacant).",
+        "Show the parsed interpretation as removable filter chips so the user sees exactly what was searched. This is the honesty mechanism: the user can always see and correct the query.",
+        "Add pg_trgm indexes on address and owner; add tsvector for description."
+      ],
+      "effort": "M",
+      "cost": "none"
+    },
+    "semantic_search": {
+      "type": "pgvector over parcel descriptions and land bank program text",
+      "prerequisites": [
+        "pgvector extension + embedding column + backfill job for 3,989 rows (grows to ~180k if Ottawa and DLBA are ingested)",
+        "Embedding model decision: local (sentence-transformers, no data leaves the network - strongly preferred for government) vs hosted",
+        "Re-embed on parcel update, or embeddings silently drift stale"
+      ],
+      "examples": ["Corner lots suitable for side lot transfer", "Properties adjacent to existing homeowners"],
+      "risk": "Semantic recall over a legal inventory can omit a matching parcel with no visible reason. Always present as 'related' alongside deterministic results, never as the sole result set.",
+      "effort": "L",
+      "cost": "Local model: one-time GPU/CPU backfill. Hosted: ~$0.02 per 1k parcels per re-embed, plus a PII review."
+    },
+    "smart_suggestions": {
+      "safe": [
+        "Auto-fill applicant address from the selected parcel",
+        "Surface prior offers on the same parcel while reviewing",
+        "Flag an offer whose deadline passes within 48 hours (deterministic, uses the deadline_at field that county policy now populates)"
+      ],
+      "unsafe_do_not_build": [
+        "Recommend which applicant to approve",
+        "Generate the scoring justification text",
+        "Predict a 'fair' sale price"
+      ],
+      "note": "The unsafe list is not a technical limitation. Each would be straightforward to build and each would transfer a discretionary public decision to a model, which is the thing a land bank cannot defend at a board meeting."
+    },
+    "ai_onboarding_assistant": {
+      "tone": "professional, friendly, modern",
+      "capabilities": ["Explain what a field means", "Point to the right screen", "Summarize what changed in a county this week"],
+      "scope_limit": "Answers about the product and navigation only. It must not answer questions about a specific applicant or advise on a disposition decision.",
+      "recommendation": "Lowest priority of the three. A first-run checklist and real empty states (see ux_flows.onboarding) solve most of the same problem with no model, no latency, no cost and no disclosure obligation.",
+      "effort": "L"
+    }
+  },
+
+  "motion": {
+    "principles": "Motion clarifies where something came from. Anything that does not answer that question is decoration and gets cut - this audience reads it as unserious.",
+    "tokens": {
+      "duration_instant": "100ms",
+      "duration_fast": "150ms",
+      "duration_base": "200ms",
+      "duration_slow": "300ms",
+      "easing_standard": "cubic-bezier(0.2, 0, 0, 1)",
+      "easing_decelerate": "cubic-bezier(0, 0, 0, 1)"
+    },
+    "specs": {
+      "button_press": "100ms scale(0.97), no shadow change",
+      "drawer_open": "300ms translateX with decelerate easing (implemented, ParcelDetailPanel.tsx)",
+      "theme_switch": "200ms background/border/color crossfade (implemented, globals.css .theme-transition)",
+      "row_hover": "150ms background only",
+      "toast_enter": "200ms slide-up + fade",
+      "skeleton": "1.4s shimmer, respects prefers-reduced-motion",
+      "map_marker": "150ms scale on hover (implemented, globals.css)"
+    },
+    "accessibility_requirement": "Every animation must be disabled under prefers-reduced-motion. Currently honored only for .theme-transition; the marker and cluster transforms in globals.css are not, and vestibular triggers are a real accessibility complaint, not a preference.",
+    "do_not": ["Page transition animations on route change", "Parallax", "Animated number counters on dashboard metrics"]
+  },
+
+  "accessibility": {
+    "target": "WCAG 2.1 AA - a procurement requirement for Michigan public agencies (Section 508 / state IT accessibility policy), not a nice-to-have. Treat as a blocker for any county contract.",
+    "implemented": [
+      "Dark mode with system preference",
+      "focus-visible rings with themed offset (globals.css)",
+      "role=dialog + aria-modal + Escape on the drawer",
+      "inert + focus restore on the drawer",
+      "aria-sort on the correct element",
+      "aria-live polite result count, role=alert on errors",
+      "color-scheme so native controls and scrollbars follow the theme"
+    ],
+    "outstanding": [
+      {
+        "item": "Inter not loaded (see typography). Font scaling and readability claims are untested against the intended typeface.",
+        "severity": "medium"
+      },
+      {
+        "item": "No skip-to-content link. Keyboard users traverse the full sidebar on every page.",
+        "severity": "medium",
+        "effort": "S"
+      },
+      {
+        "item": "Status colors fail contrast in dark mode: text-red-600 on #0B1220 is ~3.6:1 against a 4.5:1 requirement.",
+        "severity": "high",
+        "effort": "S"
+      },
+      {
+        "item": "No focus trap inside the drawer. Focus enters and restores correctly now, but Tab can still leave the dialog while it is open.",
+        "severity": "medium",
+        "effort": "S"
+      },
+      {
+        "item": "Table has no <caption> and no accessible name.",
+        "severity": "low",
+        "effort": "S"
+      },
+      {
+        "item": "Touch targets: several controls are p-1.5 around an 18px icon, roughly 30x30px against a 44x44px minimum.",
+        "severity": "medium",
+        "effort": "M"
+      },
+      {
+        "item": "Leaflet map is not keyboard operable and has no non-visual equivalent. The table is the accessible alternative - this must be stated in a VPAT rather than left implicit.",
+        "severity": "high",
+        "effort": "L"
+      },
+      {
+        "item": "No automated a11y testing. Nothing prevents regression.",
+        "severity": "high",
+        "recommendation": "Add @axe-core/playwright to the capture flows in media_agent - the browser automation already exists and walks exactly the screens that need checking.",
+        "effort": "M"
+      }
+    ],
+    "high_contrast_mode": "Deferred. The dark theme already exceeds AA (ink #E6EDF7 on canvas #0B1220 is ~13.5:1). A separate high-contrast mode is a third theme to maintain; forced-colors media query support is the cheaper correct answer.",
+    "font_scaling": "Currently untested. All sizing is px via Tailwind; browser zoom works but OS-level font scaling does not affect the layout. Audit at 200% zoom before claiming support."
+  },
+
+  "dashboard": {
+    "current_state": "CountyDashboard.tsx is 108 lines and largely a list. AdminDashboard.tsx is 293 lines of user administration.",
+    "sections": [
+      { "name": "Needs your decision", "why": "The only section that matters daily: offers awaiting approval in your counties, oldest first, deadline visible.", "source": "GET /parcels/offers/pending", "priority": 1 },
+      { "name": "Approaching deadline", "why": "Every offer now has deadline_at from county policy. Nothing surfaces it, so the scheduler's reminder job is the only thing that knows.", "source": "GET /reports/aging", "priority": 2 },
+      { "name": "Inventory at a glance", "why": "Counts by status and program.", "source": "GET /reports/inventory", "priority": 3 },
+      { "name": "Recent activity", "why": "Audit trail for your county - who did what. Directly answers the question the audit table exists for.", "source": "audit_log", "priority": 4 },
+      { "name": "Policy summary", "why": "Current county settings with an edit affordance, so policy is visible rather than buried in a settings page.", "source": "GET /settings/{county}", "priority": 5 }
+    ],
+    "layout": "Modular cards, single column on mobile, 2-up at lg, 3-up at 2xl.",
+    "personalization": "Deferred. Drag-and-drop reordering is a maintenance burden that solves a problem this audience has not reported; a fixed, well-ordered dashboard is better than a configurable badly-ordered one. Revisit after real usage data.",
+    "effort": "L",
+    "priority": "high"
+  },
+
+  "notifications": {
+    "current_state": "The bell icon in Topbar.tsx is a static placeholder with title 'Notifications - coming soon'. No backend exists. The scheduler (scheduler/reminder_jobs.py) does compute deadline, inspection and document-expiry reminders and sends them by email/Slack.",
+    "types": [
+      { "type": "Offer approaching deadline", "channel": "in-app + email digest", "trigger": "deadline_at within county offer_deadline_reminder_days" },
+      { "type": "New offer in your county", "channel": "in-app", "trigger": "offer submitted, scoped to granted counties" },
+      { "type": "Approval blocked by policy", "channel": "in-app inline", "trigger": "409 from approve" },
+      { "type": "Ingestion completed or failed", "channel": "in-app, admin only", "trigger": "pipeline run" }
+    ],
+    "rules": "Maximum one digest email per user per day; in-app badge accumulates without emailing. Never notify outside a user's granted counties - a notification leaking another county's activity is the same isolation failure as an unscoped query, on a channel with no access control at read time.",
+    "tone": "helpful, concise, no exclamation marks",
+    "implementation_note": "Reuse the scheduler's existing reminder computation rather than writing a second one. Add a notifications table with user_id, county, type, payload, read_at.",
+    "effort": "L"
+  },
+
+  "ecosystem": {
+    "reality_check": "There is no multi-app ecosystem today. There is one web app plus eight standalone agent services, none of which has a user interface - four of them have no tests either. Cross-app design consistency is not currently a real problem, and building a shared component library to solve it would be speculative work.",
+    "what_is_worth_doing_now": [
+      "Keep the design tokens in one place (tailwind.config.cjs + globals.css CSS variables) so a second frontend can import them without a package.",
+      "Extract the ui/ primitives (Button, Input, Spinner, Skeleton, PageHeader) into apps/web/src/components/ui with no app-specific imports, so extraction into a package later is mechanical."
+    ],
+    "defer": [
+      "Publishing a shared component package",
+      "A shared AI assistant across apps",
+      "A cross-app design system site"
+    ],
+    "shared_brand_voice": "professional, friendly, modern - plain language over civic jargon; never exclamation marks in staff-facing UI."
+  },
+
+  "roadmap": {
+    "phase_0_before_the_demo": {
+      "items": [
+        "Load Inter (typography is currently aspirational)",
+        "Empty state for zero filter results",
+        "Fix dark-mode status color contrast",
+        "Make the county scope visible at all breakpoints",
+        "Disable Approve with an explanation when policy requires a score, instead of surfacing a 409"
+      ],
+      "rationale": "All five are visible in a live demo and all are small.",
+      "effort": "1-2 days"
+    },
+    "phase_1_foundation": {
+      "items": ["Button variants", "Skeleton primitive", "PageHeader", "Skip link", "Focus trap", "Touch target pass", "axe-core in CI"]
+    },
+    "phase_2_workflow_value": {
+      "items": ["County dashboard rebuild", "Wire History and Attachments tabs to existing APIs", "Structured search with filter chips", "In-app notifications"]
+    },
+    "phase_3_scale": {
+      "items": ["Split Parcels.tsx", "Table density and responsive columns", "Map keyboard alternative and VPAT statement", "Onboarding checklist and tour mode"]
+    },
+    "phase_4_optional_ai": {
+      "items": ["pgvector semantic 'related parcels'", "Assistant scoped to product help only"],
+      "gate": "Do not start until phase 2 structured search is in production and measured. If deterministic search satisfies the need, this phase should be cancelled rather than built."
+    }
+  },
+
+  "risks": [
+    {
+      "risk": "The repository is not under version control. `git status` returns 'not a git repository'.",
+      "severity": "critical",
+      "detail": "Every change in this session and every change before it exists in exactly one copy on one laptop, with no history, no revert, no branches and no backup. A single bad edit or disk failure loses the entire product. This outranks every design item in this document.",
+      "action": "git init, add a .gitignore (already present and correct - .env is ignored), commit, and push to a private remote today."
+    },
+    {
+      "risk": "Data coverage undercuts the statewide claim",
+      "severity": "high",
+      "detail": "58 counties have parcels; one has real boundary geometry; ~27 have 1-3 parcels. See docs/data-sources.md."
+    },
+    {
+      "risk": "Accessibility is a procurement blocker, not a polish item",
+      "severity": "high",
+      "detail": "Michigan public agencies require Section 508 / WCAG 2.1 AA conformance. A VPAT will be requested. The map having no keyboard equivalent is the largest single gap."
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{{- if .Values.cicdAgent.enabled }}
+# Gated behind cicdAgent.enabled, deliberately true only in values.yaml
+# (the "dev"/control-plane deploy) and false in values-staging.yaml /
+# values-prod.yaml. This chart is deployed once per environment
+# (.github/workflows/cicd-housing-ecosystem.yml runs `helm upgrade
+# --install` once per region/environment with a different values file
+# each time) — but the CI/CD agent's whole job is to orchestrate
+# *between* staging and prod from one place, so it should exist exactly
+# once, not once per environment it's also supposed to be managing.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.cicdAgentName" . }}
+spec:
+  # Single replica — POST /deploy is synchronous and there's no shared
+  # state to coordinate across replicas for a single-flight deploy the
+  # way county_agent documents; concurrent deploys to the *same*
+  # environment from two replicas is a real hazard worth avoiding rather
+  # than engineering around, and this agent's call volume (CI-triggered,
+  # not user traffic) doesn't need more than one.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.cicdAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.cicdAgentName" . }}
+    spec:
+      serviceAccountName: {{ include "housing-ecosystem.cicdAgentName" . }}
+      imagePullSecrets:
+        - name: {{ (index .Values.cicdAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: cicd-agent
+          image: {{ .Values.cicdAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.cicdAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.cicdAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.cicdAgent.resources.requests.cpu }}
+              memory: {{ .Values.cicdAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.cicdAgent.resources.limits.cpu }}
+              memory: {{ .Values.cicdAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

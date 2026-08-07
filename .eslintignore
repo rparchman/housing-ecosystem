@@ -1,0 +1,23 @@
+# apps/web is its own project (Vite + TypeScript) with its own ESLint setup
+# — see apps/web/eslint.config.js. Run `cd apps/web && npm run lint` for it.
+apps/web/
+
+# Python packages / non-JS trees — nothing here for ESLint to check, just
+# slows the scan down.
+api/
+db/
+pipeline/
+scheduler/
+deployment/
+data/
+docs/
+logs/
+manifests/
+progress/
+ops/
+helm/
+.venv/
+.venv-linux/
+
+build/
+dist/

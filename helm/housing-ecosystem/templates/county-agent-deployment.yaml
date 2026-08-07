@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.countyAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.countyAgentName" . }}
+spec:
+  # Single replica by design — POST /run tracks in-progress state in process
+  # memory (county_agent/main.py's _run_in_progress/_last_run), which
+  # wouldn't be consistent across multiple replicas without adding shared
+  # state (Redis/DB-backed run tracking) that nothing needs yet at this
+  # agent's current scale (a handful of GIS sources). Revisit if/when the
+  # source count grows enough that a single pod can't keep up with the
+  # CronJob's schedule.
+  replicas: {{ .Values.countyAgent.replicas | default 1 }}
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.countyAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.countyAgentName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.countyAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: county-agent
+          image: {{ .Values.countyAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.countyAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.countyAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.countyAgent.resources.requests.cpu }}
+              memory: {{ .Values.countyAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.countyAgent.resources.limits.cpu }}
+              memory: {{ .Values.countyAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30

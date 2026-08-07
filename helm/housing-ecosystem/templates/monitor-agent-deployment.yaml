@@ -1,0 +1,78 @@
+{{- if .Values.monitorAgent.enabled }}
+# Unlike cicd-agent (one control-plane instance managing staging+prod from
+# outside), monitor_agent is deployed once PER environment and watches its
+# own namespace only — simpler RBAC (same-namespace Role/RoleBinding, no
+# cross-namespace serviceAccountNamespace wiring needed) and a more natural
+# fit for "is *this* environment healthy" rather than a single agent
+# reaching across environment boundaries to restart/scale pods it doesn't
+# otherwise have anything to do with.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.monitorAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.monitorAgentName" . }}
+spec:
+  # Single replica — load-bearing, not just a resource-saving default. See
+  # deployment/monitor-agent/gunicorn_conf.py's comment: this service's
+  # in-process APScheduler loop and CooldownTracker state are not shared
+  # across processes, so more than one replica would mean duplicate
+  # checks/alerts and a cooldown guard that no longer actually prevents
+  # flapping (each replica would have its own independent cooldown clock).
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.monitorAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.monitorAgentName" . }}
+    spec:
+      serviceAccountName: {{ include "housing-ecosystem.monitorAgentName" . }}
+      imagePullSecrets:
+        - name: {{ (index .Values.monitorAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: monitor-agent
+          image: {{ .Values.monitorAgent.image }}
+          ports:
+            - containerPort: 8000
+          env:
+            # Downward API, not a ConfigMap value — this must always match
+            # whatever namespace Helm actually deployed into, and a
+            # hardcoded ConfigMap value would silently drift the moment
+            # someone deploys this release into a differently-named
+            # namespace than whoever last edited the values file expected.
+            - name: MONITOR_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.monitorAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.monitorAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.monitorAgent.resources.requests.cpu }}
+              memory: {{ .Values.monitorAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.monitorAgent.resources.limits.cpu }}
+              memory: {{ .Values.monitorAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

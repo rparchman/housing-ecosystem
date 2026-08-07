@@ -30,15 +30,226 @@ scheduler:
       cpu: "250m"
       memory: "256Mi"
 
+web:
+  image: ghcr.io/rparchman/housing-web:dev
+  replicas: 1
+  imagePullSecrets:
+    - name: ghcr-secret
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+countyAgent:
+  image: ghcr.io/rparchman/county-agent:dev
+  replicas: 1
+  imagePullSecrets:
+    - name: ghcr-secret
+  # Weekly, Sun 03:30 — matches weekly_fusion_pipeline's cadence
+  # (scheduler/scheduler_service.py). Standard cron syntax.
+  cronSchedule: "30 3 * * 0"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+cicdAgent:
+  # This instance IS the one control-plane cicd-agent (see
+  # cicd-agent-deployment.yaml's comment) — enabled here, disabled in
+  # values-staging.yaml/values-prod.yaml. grantAccess is the separate
+  # flag controlling whether THIS environment's namespace gets an RBAC
+  # Role/RoleBinding letting that single instance manage deploys here —
+  # false in dev (dev deploys still go through the plain `helm upgrade`
+  # step in cicd-housing-ecosystem.yml, not through this agent, since
+  # cicd_agent/main.py only implements the staging/prod gate).
+  enabled: true
+  grantAccess: false
+  image: ghcr.io/rparchman/cicd-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  registry: ghcr.io/rparchman
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+monitorAgent:
+  # Deployed once per environment (unlike cicdAgent's single control-plane
+  # instance) — this instance watches only the dev namespace it runs in.
+  enabled: true
+  image: ghcr.io/rparchman/monitor-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  # Empty by default: no Prometheus/Loki exists in this cluster yet (see
+  # monitor_agent/config.py's module docstring) — set these once you
+  # actually deploy an observability stack. Until then this agent's
+  # metric/log checks report "not configured" rather than doing anything.
+  prometheusUrl: ""
+  lokiUrl: ""
+  githubRepo: ""
+  # Detects and alerts but does not restart/scale until explicitly turned
+  # off — see monitor_agent/config.py's SAFETY DEFAULTS section for why.
+  dryRun: true
+  checkIntervalSeconds: 60
+  cooldownSeconds: 900
+  maxReplicas: 4
+  minReplicas: 1
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+computeAgent:
+  enabled: true
+  image: ghcr.io/rparchman/compute-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  prometheusUrl: ""
+  githubRepo: ""
+  dryRun: true
+  analysisIntervalSeconds: 86400
+  lookbackHours: 168
+  underutilizedThreshold: 0.3
+  overutilizedThreshold: 0.85
+  valuesFile: "helm/housing-ecosystem/values.yaml"
+  cheapNodeSelectorKey: ""
+  cheapNodeSelectorValue: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+storageAgent:
+  enabled: true
+  image: ghcr.io/rparchman/storage-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  dryRun: true
+  runIntervalSeconds: 86400
+  staleCutoffDays: 180
+  archiveDir: "/app/data/archive"
+  archiveRetentionDays: 90
+  # Empty by default — no S3 bucket exists in this project's
+  # infrastructure today (see storage_agent/config.py's module
+  # docstring). Set once you actually provision one.
+  s3Bucket: ""
+  s3Prefix: "cold-archive/"
+  s3StorageClass: "STANDARD_IA"
+  githubRepo: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+procurementAgent:
+  enabled: true
+  image: ghcr.io/rparchman/procurement-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  dryRun: true
+  runIntervalSeconds: 86400
+  deadlineLookaheadDays: 7
+  stalledOfferDays: 14
+  outputDir: "/app/data/documents"
+  githubRepo: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+marketingAgent:
+  enabled: true
+  image: ghcr.io/rparchman/marketing-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  dryRun: true
+  runIntervalSeconds: 86400
+  followupAfterDays: 21
+  smtpServer: "smtp.gmail.com"
+  smtpPort: 465
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+riskAgent:
+  enabled: true
+  image: ghcr.io/rparchman/risk-agent:dev
+  imagePullSecrets:
+    - name: ghcr-secret
+  dryRun: true
+  runIntervalSeconds: 86400
+  repoRoot: "/app"
+  githubRepo: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
 ingress:
   enabled: true
   host: dev.housing.yourdomain.com
+  tls:
+    # Off by default for local/dev clusters that don't have cert-manager
+    # installed. Turn on per-environment (see values-staging/prod.yaml).
+    enabled: false
+    clusterIssuer: letsencrypt-prod
+
+autoscaling:
+  enabled: false
+  targetCPUUtilizationPercentage: 70
+  api:
+    minReplicas: 1
+    maxReplicas: 3
+  web:
+    minReplicas: 1
+    maxReplicas: 3
 
 config:
   LOG_LEVEL: "info"
 
 secrets:
+  # Populate via --set/--set-string at deploy time (or an external secrets
+  # manager) — never commit real values here.
+  DATABASE_URL: ""
+  JWT_SECRET: ""
   SLACK_WEBHOOK: ""
   EMAIL_SENDER: ""
   EMAIL_PASSWORD: ""
   EMAIL_RECIPIENT: ""
+  COUNTY_AGENT_TOKEN: ""
+  CICD_AGENT_TOKEN: ""
+  MONITOR_AGENT_TOKEN: ""
+  GITHUB_TOKEN: ""
+  COMPUTE_AGENT_TOKEN: ""
+  STORAGE_AGENT_TOKEN: ""
+  PROCUREMENT_AGENT_TOKEN: ""
+  MARKETING_AGENT_TOKEN: ""
+  RISK_AGENT_TOKEN: ""

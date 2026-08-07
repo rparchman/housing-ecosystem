@@ -95,6 +95,46 @@ class UnifiedParcelModel:
 
         return unified
 
+    @staticmethod
+    def from_landbank_only(record: dict, lat: float, lon: float) -> dict:
+        """
+        Builds a unified record directly from a land bank listing when no
+        matching GIS parcel was found (no county GIS endpoint configured, or
+        the parcel-id/address match failed) but the source itself already
+        supplies coordinates. Assessor-only fields (owner, zoning, official
+        tax assessment) aren't available this way — only what the land bank
+        listing itself reports.
+
+        `price` (the land bank's asking price) is surfaced as
+        assessed_value, since that's the only cost figure available and the
+        app's min/max cost filter needs something to filter on. This is the
+        land bank's listed asking price, not an official tax assessment —
+        callers relying on assessed_value for anything besides browsing
+        should check landbank.source before trusting it.
+        """
+        return {
+            "parcel_id": UnifiedParcelModel.clean_pid(record.get("parcel_id")),
+            "county": record.get("county"),
+            "address": UnifiedParcelModel.clean_address(record.get("address")),
+            "city": record.get("city"),
+            "zip": record.get("zip"),
+            "owner": None,
+            "owner_address": None,
+            "tax_year": None,
+            "assessed_value": UnifiedParcelModel.to_int(record.get("price")),
+            "taxable_value": None,
+            "land_value": None,
+            "improvement_value": None,
+            "zoning": None,
+            "land_use": None,
+            "year_built": None,
+            "sqft": None,
+            "bedrooms": None,
+            "bathrooms": None,
+            "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "landbank": record,
+        }
+
     # ---------------------------------------------------------
     # Normalization helpers
     # ---------------------------------------------------------

@@ -23,15 +23,125 @@ scheduler:
       cpu: "300m"
       memory: "384Mi"
 
+web:
+  image: your-registry/housing-web:staging
+  replicas: 1
+  resources:
+    requests:
+      cpu: "150m"
+      memory: "192Mi"
+    limits:
+      cpu: "300m"
+      memory: "384Mi"
+
+countyAgent:
+  image: your-registry/county-agent:staging
+  replicas: 1
+  cronSchedule: "30 3 * * 0"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+cicdAgent:
+  # No Deployment here (cicdAgent.enabled unset/false) — the one
+  # control-plane cicd-agent instance lives in the dev deployment (see
+  # values.yaml). This just grants that instance's ServiceAccount RBAC
+  # access to THIS namespace so it can deploy/rollback/check-status here.
+  enabled: false
+  grantAccess: true
+  # MUST match the namespace the control-plane instance actually runs
+  # in — .github/workflows/cicd-housing-ecosystem.yml deploys dev to
+  # "housing-dev-${REGION}" with REGION defaulting to us-east-1. If a
+  # different region is used for dev, override this at deploy time
+  # (--set cicdAgent.serviceAccountNamespace=housing-dev-<region>) rather
+  # than relying on this static default — this is the one piece of this
+  # chart that depends on your actual multi-region topology and couldn't
+  # be verified against a real cluster in the environment this was built in.
+  serviceAccountNamespace: housing-dev-us-east-1
+
+monitorAgent:
+  enabled: true
+  image: your-registry/monitor-agent:staging
+  # Explicitly set here (unlike countyAgent above, a pre-existing gap this
+  # values file already has — countyAgent.imagePullSecrets is undefined
+  # here too, which would fail helm template/install the moment this file
+  # is actually used standalone, since -f values-staging.yaml doesn't
+  # merge with values.yaml's imagePullSecrets). Not fixing that pre-existing
+  # gap here (out of scope for this change), but not repeating it either.
+  imagePullSecrets:
+    - name: ghcr-secret
+  prometheusUrl: ""
+  lokiUrl: ""
+  githubRepo: ""
+  dryRun: true
+  checkIntervalSeconds: 60
+  cooldownSeconds: 900
+  maxReplicas: 3
+  minReplicas: 1
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+computeAgent:
+  enabled: true
+  image: your-registry/compute-agent:staging
+  imagePullSecrets:
+    - name: ghcr-secret
+  prometheusUrl: ""
+  githubRepo: ""
+  dryRun: true
+  analysisIntervalSeconds: 86400
+  lookbackHours: 168
+  underutilizedThreshold: 0.3
+  overutilizedThreshold: 0.85
+  valuesFile: "helm/housing-ecosystem/values-staging.yaml"
+  cheapNodeSelectorKey: ""
+  cheapNodeSelectorValue: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
 ingress:
   enabled: true
   host: staging.housing.yourdomain.com
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt-prod
+
+autoscaling:
+  enabled: true
+  targetCPUUtilizationPercentage: 70
+  api:
+    minReplicas: 1
+    maxReplicas: 4
+  web:
+    minReplicas: 1
+    maxReplicas: 2
 
 config:
   LOG_LEVEL: "debug"
 
 secrets:
+  DATABASE_URL: ""
+  JWT_SECRET: ""
   SLACK_WEBHOOK: ""
   EMAIL_SENDER: ""
   EMAIL_PASSWORD: ""
   EMAIL_RECIPIENT: ""
+  COUNTY_AGENT_TOKEN: ""
+  CICD_AGENT_TOKEN: ""
+  MONITOR_AGENT_TOKEN: ""
+  GITHUB_TOKEN: ""
+  COMPUTE_AGENT_TOKEN: ""

@@ -1,0 +1,57 @@
+{{- if .Values.storageAgent.enabled }}
+# Deployed once per environment, same model as monitor-agent/compute-agent
+# — this instance archives/cleans up its own namespace's data only. No
+# ServiceAccount/RBAC Role here (unlike monitor-agent/compute-agent) —
+# storage_agent never calls the Kubernetes API, see
+# storage_agent/config.py's module docstring.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "housing-ecosystem.storageAgentName" . }}
+  labels:
+    app: {{ include "housing-ecosystem.storageAgentName" . }}
+spec:
+  # Single replica — load-bearing, same reason as monitor-agent/
+  # compute-agent (deployment/storage-agent/gunicorn_conf.py): in-process
+  # scheduler, no shared state across replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "housing-ecosystem.storageAgentName" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "housing-ecosystem.storageAgentName" . }}
+    spec:
+      imagePullSecrets:
+        - name: {{ (index .Values.storageAgent.imagePullSecrets 0).name }}
+      containers:
+        - name: storage-agent
+          image: {{ .Values.storageAgent.image }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "housing-ecosystem.storageAgentName" . }}-config
+            - secretRef:
+                name: {{ include "housing-ecosystem.storageAgentName" . }}-secrets
+          resources:
+            requests:
+              cpu: {{ .Values.storageAgent.resources.requests.cpu }}
+              memory: {{ .Values.storageAgent.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.storageAgent.resources.limits.cpu }}
+              memory: {{ .Values.storageAgent.resources.limits.memory }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+{{- end }}

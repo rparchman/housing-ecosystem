@@ -1,0 +1,22 @@
+{{- if .Values.cicdAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "housing-ecosystem.cicdAgentServiceName" . }}
+spec:
+  # ClusterIP only, same reasoning as county-agent-service.yaml — not
+  # exposed via the ingress. Called from inside the cluster (or from a
+  # GitHub Actions runner that already has network access to it via
+  # whatever the existing kubeconfig setup provides — see
+  # .github/workflows/cicd-housing-ecosystem.yml's "Configure kubeconfig"
+  # step) rather than being a public endpoint. A service that can trigger
+  # production deploys has no business being reachable from the public
+  # internet.
+  type: ClusterIP
+  selector:
+    app: {{ include "housing-ecosystem.cicdAgentName" . }}
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+{{- end }}

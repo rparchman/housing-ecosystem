@@ -2,19 +2,30 @@ version: "3.9"
 
 services:
   api:
-    build: ./api
+    build:
+      context: ..
+      dockerfile: deployment/api/Dockerfile
     container_name: housing_api
     volumes:
       - ../api:/app/api
       - ../pipeline:/app/pipeline
     restart: always
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
     ports:
-      - "80:80"
+      - "80:8000"
 
   scheduler:
-    build: ./scheduler
+    build:
+      context: ..
+      dockerfile: scheduler/Dockerfile
     container_name: gis_scheduler
     volumes:
       - ../pipeline:/app/pipeline
-      - ../pipeline/config:/app/pipeline/config
     restart: always
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SLACK_WEBHOOK: ${SLACK_WEBHOOK}
+      EMAIL_SENDER: ${EMAIL_SENDER}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+      EMAIL_RECIPIENT: ${EMAIL_RECIPIENT}
